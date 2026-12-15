@@ -1,0 +1,15 @@
+# Operation: Joint Sword
+
+虛構情境 3D 互動原型（Android WebView + Three.js r160）。
+
+- 開場：多台虛構新聞頻道蒙太奇 → 國家級警報 → 無黑畫面推鏡進入雨夜港口
+- 場景、貼圖與音效全部由程式即時生成（Canvas / GLSL / Web Audio），不使用外部圖片、模型或音檔
+- 啟動時需要網路，以從 unpkg 載入 Three.js 0.160.0
+- 會向系統要求裝置支援的最高刷新率（120 / 144 / 165 Hz）
+
+## 編譯
+
+推送到 `main` 後，GitHub Actions（`.github/workflows/build-apk.yml`）會用 Gradle 8.5 執行 `assembleDebug`，
+Debug APK 會出現在該次 workflow run 的 Artifacts：`strait-warfare-debug-apk`。
+
+本專案所有新聞台名稱、內容與情境皆為虛構。
