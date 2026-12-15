@@ -10,6 +10,6 @@
 ## 編譯
 
 推送到 `main` 後，GitHub Actions（`.github/workflows/build-apk.yml`）會用 Gradle 8.5 執行 `assembleDebug`，
-Debug APK 會出現在該次 workflow run 的 Artifacts：`strait-warfare-debug-apk`。
+Debug APK 會出現在該次 workflow run 的 Artifacts：`operation-joint-sword-debug-apk`。
 
 本專案所有新聞台名稱、內容與情境皆為虛構。

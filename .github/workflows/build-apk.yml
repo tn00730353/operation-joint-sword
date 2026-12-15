@@ -26,6 +26,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
 
       - name: Install Android platform and build tools
         run: sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "platform-tools"
@@ -41,7 +43,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: strait-warfare-debug-apk
+          name: operation-joint-sword-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
