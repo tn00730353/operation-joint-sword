@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070b14"/>
+      <stop offset="0.62" stop-color="#101a2c"/>
+      <stop offset="0.78" stop-color="#3a1712"/>
+      <stop offset="1" stop-color="#05070b"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.74" r="0.45">
+      <stop offset="0" stop-color="#ff7a3c" stop-opacity="0.85"/>
+      <stop offset="0.5" stop-color="#c2311d" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#c2311d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9aa4b2"/>
+      <stop offset="0.48" stop-color="#f4f7fb"/>
+      <stop offset="0.52" stop-color="#c9d1dc"/>
+      <stop offset="1" stop-color="#6d7684"/>
+    </linearGradient>
+    <clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="512" height="512" fill="url(#sky)"/>
+    <rect width="512" height="512" fill="url(#glow)"/>
+    <path d="M0 392 L40 392 L40 360 L62 360 L62 330 L84 330 L84 372 L118 372 L118 300 L140 300 L140 286 L158 286 L158 372 L196 372 L196 340 L214 340 L214 392 L300 392 L300 326 L322 326 L322 296 L346 296 L346 392 L380 392 L380 352 L404 352 L404 318 L428 318 L428 392 L512 392 L512 512 L0 512 Z" fill="#04060a"/>
+    <g fill="#ffcf7a" opacity="0.8">
+      <rect x="124" y="312" width="6" height="8"/><rect x="134" y="330" width="6" height="8"/><rect x="306" y="340" width="6" height="8"/><rect x="330" y="312" width="6" height="8"/><rect x="410" y="334" width="6" height="8"/><rect x="70" y="344" width="6" height="8"/>
+    </g>
+    <g stroke="#9fb6d6" stroke-opacity="0.35" stroke-width="3" stroke-linecap="round">
+      <line x1="60" y1="40" x2="44" y2="104"/><line x1="140" y1="10" x2="124" y2="74"/><line x1="420" y1="30" x2="404" y2="94"/>
+      <line x1="470" y1="150" x2="454" y2="214"/><line x1="90" y1="170" x2="74" y2="234"/><line x1="360" y1="120" x2="344" y2="184"/>
+      <line x1="200" y1="210" x2="190" y2="250"/><line x1="460" y1="260" x2="450" y2="300"/>
+    </g>
+    <g transform="translate(256 250) rotate(-28)">
+      <path d="M-14 -190 L0 -222 L14 -190 L14 96 L-14 96 Z" fill="url(#blade)"/>
+      <line x1="0" y1="-214" x2="0" y2="92" stroke="#ffffff" stroke-opacity="0.5" stroke-width="2"/>
+      <rect x="-70" y="96" width="140" height="18" rx="6" fill="#d9b25a"/>
+      <rect x="-11" y="114" width="22" height="70" rx="5" fill="#2a2f38"/>
+      <circle cx="0" cy="194" r="15" fill="#d9b25a"/>
+    </g>
+    <g transform="translate(256 250) rotate(28)">
+      <path d="M-14 -190 L0 -222 L14 -190 L14 96 L-14 96 Z" fill="url(#blade)" opacity="0.92"/>
+      <rect x="-70" y="96" width="140" height="18" rx="6" fill="#c9a24c"/>
+      <rect x="-11" y="114" width="22" height="70" rx="5" fill="#22262e"/>
+      <circle cx="0" cy="194" r="15" fill="#c9a24c"/>
+    </g>
+  </g>
+</svg>

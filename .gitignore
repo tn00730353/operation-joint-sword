@@ -6,3 +6,7 @@ local.properties
 .idea/
 .DS_Store
 captures/
+godot/.godot/
+godot/android/
+build/
+*.import

@@ -1,0 +1,135 @@
+name: Build Operation Joint Sword (Godot)
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: godot-build
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.6.1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 build-tools;35.0.1"
+
+      - name: Install Godot and export templates
+        run: |
+          set -e
+          mkdir -p ~/godot logs
+          cd ~/godot
+          V="$GODOT_VERSION"
+          if ! curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_linux.x86_64.zip"; then
+            V="4.6"
+            curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_linux.x86_64.zip"
+          fi
+          echo "Using Godot $V"
+          unzip -q godot.zip
+          mv "Godot_v${V}-stable_linux.x86_64" godot
+          chmod +x godot
+          curl -fsSL -o tpl.tpz "https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_export_templates.tpz"
+          unzip -q tpl.tpz
+          TV=$(cat templates/version.txt)
+          mkdir -p ~/.local/share/godot/export_templates
+          mv templates ~/.local/share/godot/export_templates/$TV
+          rm tpl.tpz
+          ls ~/.local/share/godot/export_templates/$TV
+          MAJ=$(echo "$V" | cut -d. -f1-2)
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-$MAJ.tres <<EOT
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOT
+          sed -i 's/^ *//' ~/.config/godot/editor_settings-$MAJ.tres
+          cat ~/.config/godot/editor_settings-$MAJ.tres
+          echo "GODOT=$HOME/godot/godot" >> $GITHUB_ENV
+
+      - name: Import project and check scripts
+        run: |
+          mkdir -p logs build
+          timeout 900 $GODOT --headless --path godot --import 2>&1 | tee logs/import.log || true
+          timeout 300 $GODOT --headless --path godot --quit-after 240 2>&1 | tee logs/headless_run.log || true
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" logs/import.log logs/headless_run.log; then echo "::warning::script errors found"; fi
+
+      - name: Export Android APK (120/165Hz patched)
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/ci/jointsword-debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/ci/jointsword-debug.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          timeout 1800 $GODOT --headless --path godot --install-android-build-template --export-release Android ../build/OperationJointSword.apk 2>&1 | tee logs/android_export_1.log || true
+          python3 ci/patch_refresh.py godot/android 2>&1 | tee logs/patch.log
+          rm -f build/OperationJointSword.apk
+          timeout 1800 $GODOT --headless --path godot --export-release Android ../build/OperationJointSword.apk 2>&1 | tee logs/android_export_2.log || true
+          ls -la build
+
+      - name: Export macOS app
+        run: |
+          timeout 900 $GODOT --headless --path godot --export-release macOS ../build/OperationJointSword_macOS.zip 2>&1 | tee logs/macos_export.log || true
+          ls -la build
+
+      - name: Screenshots on a software GPU
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 fonts-noto-cjk > /dev/null
+          export VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+          mkdir -p shots
+          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --path godot --rendering-driver vulkan --resolution 1280x720 -- --autotest --shots=$PWD/shots 2>&1 | tee logs/autotest.log || true
+          ls -la shots
+
+      - name: Publish logs, screenshots and builds to the ci-shots branch
+        if: always()
+        run: |
+          mkdir -p out
+          cp -r logs shots out/ 2>/dev/null || true
+          for f in build/OperationJointSword.apk build/OperationJointSword_macOS.zip; do
+            if [ -f "$f" ]; then
+              sz=$(stat -c %s "$f")
+              if [ "$sz" -lt 95000000 ]; then cp "$f" out/; else split -b 90m "$f" "out/$(basename $f).part-"; fi
+            fi
+          done
+          echo "run ${{ github.run_number }} ${{ github.sha }}" > out/RUN.txt
+          cd out
+          git init -q -b ci-shots
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -q -m "CI run ${{ github.run_number }}"
+          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OperationJointSword-${{ github.run_number }}
+          path: |
+            build/OperationJointSword.apk
+            build/OperationJointSword_macOS.zip
+            shots
+            logs
+
+      - name: Fail if the APK is missing
+        run: test -f build/OperationJointSword.apk
