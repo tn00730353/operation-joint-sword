@@ -17,7 +17,7 @@ var _rows := {}
 func _ready() -> void:
 	if Settings.is_desktop():
 		tabs.insert(3, "鍵盤")
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UIStyle.theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()

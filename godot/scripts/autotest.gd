@@ -126,7 +126,8 @@ func _s_riding() -> void:
 	var m: Metro = main.get("metro")
 	m.timer = 0.5
 	var p: Player = main.get("player")
-	p.yaw = PI
+	p.yaw = PI * 0.5 + 0.5
+	p.pitch = -0.25
 
 func _s_interior() -> void:
 	var p: Player = main.get("player")
