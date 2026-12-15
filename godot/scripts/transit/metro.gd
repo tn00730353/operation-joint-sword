@@ -240,7 +240,22 @@ func _build_station(i: int) -> void:
 	lbl.double_sided = true
 	lbl.name = "board"
 	root.set_meta("board", lbl)
-	_label(root, "%s站" % name_zh, Vector3(gx + 1.0, 3.6, 9.6), 80, Color(1, 1, 1), PI * 0.5)
+	var sign_box := MeshInstance3D.new()
+	var sbm := BoxMesh.new()
+	sbm.size = Vector3(0.1, 0.9, 3.4)
+	sign_box.mesh = sbm
+	sign_box.material_override = U.mat(Color(0.1, 0.11, 0.13), 0.5)
+	sign_box.position = Vector3(gx + 0.94, 3.6, 9.6)
+	root.add_child(sign_box)
+	var sl := _label(root, "%s站" % name_zh, Vector3(gx + 1.0, 3.62, 9.6), 80, Color(1, 1, 1), PI * 0.5)
+	sl.pixel_size = 0.0045
+	for lp in [Vector3(gx, 3.4, 9.6), Vector3(top_x + 6.0 + run * 0.5, FLOOR_Y * 0.5 + 3.2, 9.6)]:
+		var gl_light := OmniLight3D.new()
+		gl_light.position = lp
+		gl_light.light_color = Color(0.92, 0.96, 1.0)
+		gl_light.light_energy = 1.6
+		gl_light.omni_range = 14.0
+		root.add_child(gl_light)
 
 # ---------- the train ----------
 func _build_train() -> void:

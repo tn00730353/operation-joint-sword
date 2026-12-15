@@ -37,8 +37,8 @@ func _ready() -> void:
 	cs.name = "Shape"
 	add_child(cs)
 	body = Human.new()
-	body.top = Color(0.09, 0.1, 0.12)
-	body.bottom = Color(0.16, 0.17, 0.2)
+	body.top = Color(0.18, 0.24, 0.3)
+	body.bottom = Color(0.2, 0.21, 0.24)
 	body.hair = Color(0.03, 0.03, 0.03)
 	body.poncho = false
 	body.build()

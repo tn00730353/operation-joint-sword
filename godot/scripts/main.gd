@@ -52,6 +52,7 @@ func _ready() -> void:
 	hud.player = player
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
+	hud.minimap.player = player
 	war = War.new()
 	war.hud = hud
 	war.vfx = vfx
@@ -116,6 +117,9 @@ func _process(dt: float) -> void:
 	var indoors := in_train or interiors.node != null and _inside_building(p)
 	var rain := float(Settings.get_v("rain_density")) * weather.rain_amount
 	var shelter := 0.25 if indoors else 1.0
+	var cam_in := cam != null and (metro.is_inside(cam.global_position) or _inside_building(cam.global_position))
+	weather.rain.visible = not cam_in
+	weather.splash.visible = not cam_in
 	sound.bed("rain_light_loop", clampf(rain, 0.0, 1.0) * 0.7 * shelter, dt)
 	sound.bed("rain_heavy_loop", clampf(rain - 0.6, 0.0, 1.0) * 0.8 * shelter, dt)
 	sound.bed("wind_loop", (0.35 + (0.3 if p.y > 6.0 else 0.0)) * shelter, dt)
@@ -139,7 +143,7 @@ func _inside_building(p: Vector3) -> bool:
 		return false
 	var pos: Vector3 = rec["pos"]
 	var sz: Vector3 = rec["size"]
-	return absf(p.x - pos.x) < sz.x * 0.5 and absf(p.z - pos.z) < sz.z * 0.5
+	return absf(p.x - pos.x) < sz.x * 0.5 and absf(p.z - pos.z) < sz.z * 0.5 and p.y < sz.y
 
 func _place_name(p: Vector3) -> String:
 	if metro.is_inside(p):

@@ -21,7 +21,7 @@ func _ready() -> void:
 	theme = UIStyle.theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = Color(0, 0, 0, 0.72)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var frame := Panel.new()
@@ -30,6 +30,7 @@ func _ready() -> void:
 	frame.offset_right = -90
 	frame.offset_top = 50
 	frame.offset_bottom = -50
+	frame.add_theme_stylebox_override("panel", UIStyle.box(Color(0.045, 0.05, 0.06, 0.97), 14, 1, Color(1, 1, 1, 0.08)))
 	add_child(frame)
 	var root := HBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)

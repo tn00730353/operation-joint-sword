@@ -29,6 +29,7 @@ func _ready() -> void:
 		[40, _s_doors, "04_車門"],
 		[40, _s_train_inside, "05_車廂內"],
 		[40, _s_sitting, "06_坐下"],
+		[60, _s_riding, "06b_行駛中"],
 		[60, _s_interior, "07_室內"],
 		[60, _s_war, "08_空襲警報"],
 		[50, _s_explode, "09_爆炸與戰術"],
@@ -81,7 +82,12 @@ func _s_street() -> void:
 	_player_cam()
 
 func _s_aerial() -> void:
-	_look(Vector3(-700, 140, 380), Vector3(-1000, 0, -200))
+	var p: Player = main.get("player")
+	var city: City = main.get("city")
+	p.global_position = Vector3(-900.0, 0.2, 10.6)
+	city._refresh(Vector2i(floori(-900.0 / City.CHUNK), 0))
+	city.build_all_now()
+	_look(Vector3(-930, 70, 230), Vector3(-1150, 0, 20))
 
 func _s_station() -> void:
 	var m: Metro = main.get("metro")
@@ -107,11 +113,20 @@ func _s_sitting() -> void:
 	var c := m.train.global_position
 	p.global_position = c + Vector3(-3.0, 0.1, 0.2)
 	var seat := m.nearest_seat(p.global_position, 3.0)
+	print("[autotest] seat ", seat)
 	if seat:
 		p.sit_on(seat)
-	_look(c + Vector3(1.5, 1.5, -0.9), p.global_position + Vector3(0, 0.8, 0))
+	p.yaw = -PI * 0.5
+	p.pitch = -0.15
+	_player_cam()
 	m.state = "dwell"
-	m.timer = 2.0
+	m.timer = 60.0
+
+func _s_riding() -> void:
+	var m: Metro = main.get("metro")
+	m.timer = 0.5
+	var p: Player = main.get("player")
+	p.yaw = PI
 
 func _s_interior() -> void:
 	var p: Player = main.get("player")
