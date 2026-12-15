@@ -243,6 +243,176 @@
   #joyLbl { position: absolute; left: 50%; top: 100%; margin-top: 7px; transform: translateX(-50%); font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.3em; color: rgba(200,215,230,0.45); white-space: nowrap; }
 
   #flash { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: #fff; opacity: 0; }
+  /* ---------- Cinematic: letterbox, subtitles, title ---------- */
+  #letterbox { position: fixed; inset: 0; z-index: 46; pointer-events: none; }
+  #letterbox::before, #letterbox::after {
+    content: ""; position: absolute; left: 0; right: 0; height: 11vh; background: #000;
+    transform: scaleY(0); transition: transform 0.9s cubic-bezier(.6,0,.2,1);
+  }
+  #letterbox::before { top: 0; transform-origin: top; }
+  #letterbox::after { bottom: 0; transform-origin: bottom; }
+  #letterbox.on::before, #letterbox.on::after { transform: scaleY(1); }
+  #subs {
+    position: fixed; left: 50%; bottom: calc(13vh + var(--safe-b)); transform: translateX(-50%);
+    z-index: 58; max-width: 78vw; text-align: center; pointer-events: none;
+    font-size: clamp(13px, 2.1vw, 18px); letter-spacing: 0.06em; line-height: 1.5; color: #fff;
+    text-shadow: 0 0 6px #000, 0 1px 2px #000; opacity: 0; transition: opacity 0.25s;
+  }
+  #subs.show { opacity: 1; }
+  #subs .who { display: block; font-family: var(--mono); font-size: 0.62em; letter-spacing: 0.3em; color: var(--amber); margin-bottom: 2px; }
+  #titleCard {
+    position: fixed; inset: 0; z-index: 47; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none; opacity: 0; transition: opacity 1.2s ease;
+  }
+  #titleCard.show { opacity: 1; }
+  #titleCard .tk { font-family: var(--mono); font-size: clamp(9px, 1.3vw, 12px); letter-spacing: 0.7em; color: rgba(255,200,170,0.75); padding-left: 0.7em; }
+  #titleCard .tt {
+    margin-top: 10px; font-size: clamp(26px, 6.4vw, 64px); font-weight: 200; letter-spacing: 0.24em; padding-left: 0.24em; color: #fff;
+    text-shadow: 0 0 24px rgba(255,90,70,0.45), 0 0 2px rgba(255,255,255,0.8);
+  }
+  #titleCard.show .tt { animation: titleIn 3.6s cubic-bezier(.2,.7,.1,1) both; }
+  #titleCard .ts { margin-top: 12px; font-size: clamp(11px, 1.6vw, 15px); letter-spacing: 0.6em; padding-left: 0.6em; color: rgba(230,236,244,0.75); }
+  #titleCard .bar { width: 0; height: 1px; margin-top: 16px; background: linear-gradient(90deg, transparent, #ff5a46, transparent); }
+  #titleCard.show .bar { animation: barIn 2.4s 0.4s ease-out forwards; }
+  @keyframes titleIn { 0% { letter-spacing: 0.7em; opacity: 0; filter: blur(10px); } 100% { letter-spacing: 0.24em; opacity: 1; filter: blur(0); } }
+  @keyframes barIn { to { width: min(560px, 70vw); } }
+
+  /* ---------- Branch select ---------- */
+  #select {
+    position: fixed; inset: 0; z-index: 48; display: none; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(4,8,14,0.35), rgba(0,0,0,0.78));
+    padding: calc(12px + var(--safe-t)) calc(16px + var(--safe-r)) calc(12px + var(--safe-b)) calc(16px + var(--safe-l));
+  }
+  #select.show { display: flex; animation: fadeIn 0.8s ease both; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  #select .hd { font-family: var(--mono); font-size: 10px; letter-spacing: 0.5em; color: var(--text-dim); }
+  #select h2 { margin: 6px 0 14px; font-weight: 300; font-size: clamp(17px, 2.8vw, 24px); letter-spacing: 0.3em; }
+  #branchRow { display: flex; gap: 12px; width: min(980px, 100%); }
+  .branch {
+    flex: 1; min-width: 0; text-align: left; padding: 14px 14px 12px; cursor: pointer; color: var(--text);
+    background: var(--glass); border: 1px solid var(--line); border-radius: 3px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-family: var(--sans);
+    transition: border-color 0.2s, background 0.2s, transform 0.2s;
+  }
+  .branch:active, .branch.on { border-color: rgba(143,199,255,0.7); background: rgba(143,199,255,0.12); transform: translateY(-2px); }
+  .branch svg { width: 46px; height: 30px; display: block; margin-bottom: 8px; }
+  .branch .bn { font-size: 17px; letter-spacing: 0.3em; color: #fff; }
+  .branch .bs { font-family: var(--mono); font-size: 9px; letter-spacing: 0.24em; color: var(--accent); margin-top: 3px; }
+  .branch .bd { font-size: 11px; line-height: 1.55; color: rgba(215,228,240,0.8); margin-top: 8px; min-height: 3.1em; }
+  .branch ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 10.5px; line-height: 1.7; color: rgba(205,220,235,0.85); }
+  .branch ul li::before { content: "▸ "; color: var(--amber); }
+  .branch .br { margin-top: 8px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.08em; color: var(--text-dim); line-height: 1.6; }
+
+  /* ---------- Mission bar, markers, strategy ---------- */
+  #mission {
+    position: absolute; left: 50%; top: calc(50px + var(--safe-t)); transform: translateX(-50%);
+    padding: 6px 14px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; white-space: nowrap;
+    color: rgba(225,235,245,0.9); pointer-events: none;
+  }
+  #mission b { color: #fff; font-weight: 500; }
+  #mission .warn { color: #ff9c8f; }
+  #objective { position: absolute; left: 50%; top: calc(80px + var(--safe-t)); transform: translateX(-50%); font-size: 11px; letter-spacing: 0.14em; color: rgba(255,214,160,0.9); text-shadow: 0 0 6px #000; pointer-events: none; white-space: nowrap; }
+  #markers { position: fixed; inset: 0; z-index: 19; pointer-events: none; overflow: hidden; }
+  .mk {
+    position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer;
+    padding: 16px; display: none;
+  }
+  .mk.show { display: block; }
+  .mk .dia { width: 22px; height: 22px; border: 1.5px solid #ff4a3d; transform: rotate(45deg); background: rgba(255,60,50,0.14); box-shadow: 0 0 12px rgba(255,60,50,0.6); animation: mkPulse 1.2s ease-in-out infinite; }
+  .mk.tracked .dia { border-color: #ffb547; background: rgba(255,181,71,0.16); box-shadow: 0 0 12px rgba(255,181,71,0.6); }
+  .mk .lb { position: absolute; left: 44px; top: 8px; white-space: nowrap; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.08em; color: #ffd2cc; text-shadow: 0 0 4px #000, 0 0 2px #000; }
+  .mk .lb b { display: block; font-family: var(--sans); font-size: 11.5px; letter-spacing: 0.12em; color: #fff; font-weight: 500; }
+  .mk.edge .lb { display: none; }
+  .mk.edge .dia { width: 14px; height: 14px; }
+  @keyframes mkPulse { 0%,100% { transform: rotate(45deg) scale(1); } 50% { transform: rotate(45deg) scale(1.18); } }
+  #strat {
+    position: fixed; z-index: 34; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.96);
+    width: min(440px, 92vw); padding: 14px; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+  }
+  #strat.show { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+  #strat .sh { font-family: var(--mono); font-size: 9px; letter-spacing: 0.32em; color: #ff9c8f; }
+  #strat .sn { font-size: 18px; letter-spacing: 0.18em; margin-top: 3px; color: #fff; }
+  #strat .si { font-family: var(--mono); font-size: 10px; color: rgba(210,225,240,0.8); margin: 6px 0 10px; line-height: 1.6; }
+  #strat .opt { display: block; width: 100%; text-align: left; margin-bottom: 6px; padding: 8px 10px; }
+  #strat .opt .od { display: block; font-size: 10px; letter-spacing: 0.04em; color: var(--text-dim); margin-top: 2px; }
+  #strat .opt[disabled] { opacity: 0.35; }
+  #strat .close { position: absolute; right: 10px; top: 8px; background: none; border: 0; color: var(--text-dim); font-size: 18px; padding: 4px 8px; }
+
+  /* ---------- Banner, battle UI ---------- */
+  #banner {
+    position: fixed; left: 0; right: 0; top: 38%; z-index: 40; text-align: center; pointer-events: none;
+    opacity: 0; transform: scaleY(0.2); transition: opacity 0.25s, transform 0.35s cubic-bezier(.2,.9,.2,1);
+  }
+  #banner.show { opacity: 1; transform: scaleY(1); }
+  #banner .bb { display: inline-block; padding: 10px 60px; background: linear-gradient(90deg, transparent, rgba(150,10,10,0.85) 18%, rgba(150,10,10,0.85) 82%, transparent); }
+  #banner .b1 { font-size: clamp(18px, 3.6vw, 30px); letter-spacing: 0.5em; padding-left: 0.5em; color: #fff; font-weight: 400; }
+  #banner .b2 { font-family: var(--mono); font-size: 10px; letter-spacing: 0.5em; color: rgba(255,220,210,0.9); margin-top: 3px; }
+  #banner.good .bb { background: linear-gradient(90deg, transparent, rgba(20,70,120,0.85) 18%, rgba(20,70,120,0.85) 82%, transparent); }
+  #battle { position: fixed; inset: 0; z-index: 30; pointer-events: none; display: none; }
+  #battle.show { display: block; }
+  #bLog {
+    position: absolute; left: 50%; top: calc(14px + var(--safe-t)); transform: translateX(-50%);
+    padding: 7px 16px; font-size: 12px; letter-spacing: 0.1em; white-space: nowrap; color: #fff; min-width: 260px; text-align: center;
+  }
+  #bTurn { position: absolute; left: 50%; top: calc(50px + var(--safe-t)); transform: translateX(-50%); font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.3em; color: var(--amber); text-shadow: 0 0 4px #000; }
+  #bAllies { position: absolute; left: calc(12px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); width: min(270px, 34vw); padding: 8px; pointer-events: auto; }
+  #bEnemy { position: absolute; right: calc(12px + var(--safe-r)); top: calc(14px + var(--safe-t)); width: min(260px, 32vw); padding: 9px 10px; }
+  #bCmd { position: absolute; right: calc(12px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); width: min(330px, 44vw); padding: 9px; pointer-events: auto; }
+  .unit { padding: 6px 7px; margin-bottom: 5px; border: 1px solid rgba(200,220,240,0.1); border-radius: 2px; background: rgba(255,255,255,0.02); }
+  .unit:last-child { margin-bottom: 0; }
+  .unit.active { border-color: rgba(143,199,255,0.7); background: rgba(143,199,255,0.1); }
+  .unit.dead { opacity: 0.35; }
+  .unit .un { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.08em; }
+  .unit .un span:last-child { font-family: var(--mono); font-size: 9.5px; color: var(--text-dim); }
+  .hpbar { height: 4px; margin-top: 4px; background: rgba(255,255,255,0.08); position: relative; overflow: hidden; }
+  .hpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #5fd0ff, #9fe8ff); transition: width 0.45s ease; }
+  .hpbar.low i { background: linear-gradient(90deg, #ff7a4a, #ffb547); }
+  .hpbar.enemy i { background: linear-gradient(90deg, #ff3b3b, #ff8a70); }
+  .unit .st, #bEnemy .st { margin-top: 3px; font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.06em; color: var(--amber); min-height: 10px; }
+  #bEnemy .en { font-size: 14px; letter-spacing: 0.14em; color: #fff; }
+  #bEnemy .ek { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.3em; color: #ff9c8f; }
+  #bEnemy .eh { display: flex; justify-content: space-between; margin-top: 6px; font-family: var(--mono); font-size: 9.5px; color: var(--text-dim); }
+  #bCmd .ch { font-family: var(--mono); font-size: 9px; letter-spacing: 0.26em; color: var(--text-dim); margin: 0 2px 6px; display: flex; justify-content: space-between; }
+  #bCmd .ch b { color: #fff; font-family: var(--sans); font-size: 12px; letter-spacing: 0.12em; font-weight: 500; }
+  #bCmd .sk { margin-bottom: 5px; }
+  #bCmd .sk .od { display: block; font-size: 9.5px; color: var(--text-dim); letter-spacing: 0.02em; margin-top: 2px; }
+  #bCmd .sk[disabled] { opacity: 0.35; }
+  #bCmd.wait { opacity: 0.5; pointer-events: none; }
+  #react {
+    position: fixed; z-index: 36; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.94);
+    width: min(460px, 92vw); padding: 14px; opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s;
+    border-color: rgba(255,80,70,0.6) !important;
+  }
+  #react.show { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+  #react .rh { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.34em; color: #ff8a7d; display: flex; justify-content: space-between; }
+  #react .rn { font-size: 17px; letter-spacing: 0.14em; color: #fff; margin: 4px 0 2px; }
+  #react .rt { font-size: 11px; color: rgba(220,230,240,0.8); margin-bottom: 10px; }
+  #react .opt { display: block; width: 100%; text-align: left; padding: 8px 10px; margin-bottom: 6px; }
+  #react .opt .od { display: block; font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+  #react .opt[disabled] { opacity: 0.35; }
+  #reactTimer { height: 2px; background: rgba(255,255,255,0.1); margin-bottom: 10px; overflow: hidden; }
+  #reactTimer i { display: block; height: 100%; width: 100%; background: #ff5a46; transform-origin: left; }
+  #dmgLayer { position: fixed; inset: 0; z-index: 31; pointer-events: none; overflow: hidden; }
+  .dmg { position: absolute; left: 0; top: 0; font-family: var(--mono); font-weight: 600; font-size: 20px; color: #fff; text-shadow: 0 0 6px #000, 0 0 2px #000; white-space: nowrap; transform: translate(-50%, -50%); animation: dmgUp 1.3s ease-out forwards; }
+  .dmg.ally { color: #ff8a70; }
+  .dmg.crit { color: #ffd25a; font-size: 26px; }
+  .dmg.info { color: #9fe0ff; font-size: 14px; letter-spacing: 0.12em; font-family: var(--sans); }
+  @keyframes dmgUp { 0% { opacity: 0; margin-top: 10px; } 12% { opacity: 1; margin-top: 0; } 75% { opacity: 1; } 100% { opacity: 0; margin-top: -46px; } }
+  #shakeVeil { position: fixed; inset: 0; z-index: 29; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(160,0,0,0.5)); opacity: 0; transition: opacity 0.5s; }
+
+  /* ---------- End screen ---------- */
+  #endScreen {
+    position: fixed; inset: 0; z-index: 55; display: none; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); text-align: center;
+  }
+  #endScreen.show { display: flex; animation: fadeIn 1.2s ease both; }
+  #endScreen .ek { font-family: var(--mono); font-size: 10px; letter-spacing: 0.5em; color: var(--text-dim); }
+  #endScreen .et { font-size: clamp(22px, 4.6vw, 40px); font-weight: 300; letter-spacing: 0.3em; padding-left: 0.3em; margin: 8px 0 14px; }
+  #endScreen .es { font-family: var(--mono); font-size: 11px; line-height: 1.9; color: rgba(220,232,244,0.85); margin-bottom: 18px; }
+  #endScreen button { width: auto; padding: 9px 26px; justify-content: center; margin: 0 6px; display: inline-flex; }
+  #hud.battleMode #infoPanel, #hud.battleMode #ctrlPanel, #hud.battleMode #compass, #hud.battleMode #hdgReadout,
+  #hud.battleMode #reticle, #hud.battleMode #objective, #hud.battleMode #hint, #hud.battleMode #mission { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.4s; }
+  body.inBattle #joyZone, body.inBattle #markers { display: none !important; }
 </style>
 <script type="importmap">
 {
@@ -261,6 +431,8 @@
 </div>
 
 <div id="hud">
+  <div id="mission" class="glass">第 <b id="mWave">1</b> 波 · 敵軍 <b id="mEnemy">0</b> · 疏散 <b id="mEvac">0%</b> · 城市受損 <b id="mDmg">0%</b></div>
+  <div id="objective">切換「戰術高空偵查」，點選共軍目標下達戰略</div>
   <div id="infoPanel" class="glass">
     <div class="k">JOINT SWORD // NIGHT WATCH</div>
     <div class="t">台海雨夜 · 戰術監看</div>
@@ -299,7 +471,7 @@
   </div>
 
   <div id="fps" class="glass">-- FPS</div>
-  <div id="hint">左下搖桿移動 · 右側滑動轉向 · 雙指縮放焦距</div>
+  <div id="hint">左下搖桿移動 · 右側滑動轉向 · 雙指縮放 · 偵查模式點選紅色目標</div>
 </div>
 
 <div id="news" class="hidden">
@@ -319,6 +491,59 @@
   <button id="skip">SKIP ›</button>
 </div>
 
+<div id="markers"></div>
+<div id="strat" class="glass">
+  <button class="close" id="stratClose">×</button>
+  <div class="sh" id="stratKind">CONTACT</div>
+  <div class="sn" id="stratName">目標</div>
+  <div class="si" id="stratInfo"></div>
+  <div id="stratOpts"></div>
+</div>
+<div id="banner"><div class="bb"><div class="b1" id="bannerT">敵軍來襲</div><div class="b2" id="bannerS">ENGAGEMENT</div></div></div>
+<div id="battle">
+  <div id="bLog" class="glass">交戰開始</div>
+  <div id="bTurn">ROUND 1</div>
+  <div id="bEnemy" class="glass">
+    <div class="ek" id="bEnemyKind">HOSTILE</div>
+    <div class="en" id="bEnemyName">—</div>
+    <div class="hpbar enemy"><i id="bEnemyHp" style="width:100%"></i></div>
+    <div class="eh"><span id="bEnemyHpT">0 / 0</span><span id="bEnemyIntent"></span></div>
+    <div class="st" id="bEnemySt"></div>
+  </div>
+  <div id="bAllies" class="glass"></div>
+  <div id="bCmd" class="glass">
+    <div class="ch"><b id="bCmdUnit">—</b><span>COMMAND</span></div>
+    <div id="bCmdList"></div>
+  </div>
+</div>
+<div id="react" class="glass">
+  <div class="rh"><span>INCOMING · 敵方攻擊</span><span id="reactSec">6.0s</span></div>
+  <div class="rn" id="reactName">反艦飛彈</div>
+  <div class="rt" id="reactTarget">目標：—</div>
+  <div id="reactTimer"><i id="reactBar"></i></div>
+  <div id="reactOpts"></div>
+</div>
+<div id="dmgLayer"></div>
+<div id="shakeVeil"></div>
+<div id="letterbox"></div>
+<div id="titleCard">
+  <div class="tk">A FICTIONAL SCENARIO</div>
+  <div class="tt">OPERATION: JOINT SWORD</div>
+  <div class="ts">台 海 雨 夜</div>
+  <div class="bar"></div>
+</div>
+<div id="subs"></div>
+<div id="select">
+  <div class="hd">CHOOSE YOUR COMMAND</div>
+  <h2>選擇你的部隊</h2>
+  <div id="branchRow"></div>
+</div>
+<div id="endScreen">
+  <div class="ek" id="endKicker">MISSION COMPLETE</div>
+  <div class="et" id="endTitle">高雄港守住了</div>
+  <div class="es" id="endStats"></div>
+  <div><button class="btn" id="endRetry">再玩一次</button></div>
+</div>
 <div id="flash"></div>
 
 <div id="boot">
@@ -2146,15 +2371,63 @@ function resizeNewsCanvas() {
 }
 resizeNewsCanvas();
 
+const COLD_END = 5.2;
 const SEGMENTS = [
-  { start: 0.0, end: 2.6, draw: drawSegTW, sting: 'tw' },
-  { start: 2.6, end: 5.0, draw: drawSegUS, sting: 'us' },
-  { start: 5.0, end: 7.2, draw: drawSegJP, sting: 'jp' },
-  { start: 7.2, end: 9.0, draw: drawSegEU, sting: 'eu' }
+  { start: 5.2, end: 9.2, draw: drawSegTW, sting: 'tw' },
+  { start: 9.2, end: 12.8, draw: drawSegUS, sting: 'us' },
+  { start: 12.8, end: 16.0, draw: drawSegJP, sting: 'jp' },
+  { start: 16.0, end: 18.8, draw: drawSegEU, sting: 'eu' }
 ];
-const GRID_START = 9.0;
-const ALERT_AT = 9.3;
-const TRANSITION_AT = 12.0;
+const GRID_START = 18.8;
+const ALERT_AT = 19.2;
+const TRANSITION_AT = 24.6;
+
+const COLD_LINES = [
+  { at: 0.5, text: '海峽監控中心 · STRAIT WATCH CENTER' },
+  { at: 1.4, text: '23:47:12  中線以東 偵測不明目標 ×47' },
+  { at: 2.4, text: '23:47:31  水面艦艇 ×19 · 航空器 ×28' },
+  { at: 3.3, text: '23:47:52  各級部隊 進入一級戒備' }
+];
+function drawColdOpen(g, W, H, t) {
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const cx = W * 0.5, cy = H * 0.46, R = Math.min(W, H) * 0.3;
+  g.save();
+  g.globalAlpha = Math.min(1, t / 0.8) * (t > COLD_END - 0.5 ? Math.max(0, (COLD_END - t) / 0.5) : 1);
+  g.strokeStyle = 'rgba(80,255,170,0.28)'; g.lineWidth = 1;
+  for (let i = 1; i <= 4; i++) { g.beginPath(); g.arc(cx, cy, R * i / 4, 0, Math.PI * 2); g.stroke(); }
+  g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();
+  const ang = t * 2.2;
+  const grd = g.createRadialGradient(cx, cy, 0, cx, cy, R);
+  grd.addColorStop(0, 'rgba(80,255,170,0.0)'); grd.addColorStop(1, 'rgba(80,255,170,0.22)');
+  g.fillStyle = grd;
+  g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, ang - 0.7, ang); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(120,255,190,0.85)';
+  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R); g.stroke();
+  const n = Math.min(47, Math.floor(t * 14));
+  const rr2 = mulberry32(4747);
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI * 0.95 + rr2() * Math.PI * 0.55;
+    const d = R * (0.45 + rr2() * 0.5);
+    const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+    const air = rr2() < 0.6;
+    const blink = 0.55 + 0.45 * Math.sin(t * 7 + i);
+    g.fillStyle = `rgba(255,70,60,${blink})`;
+    if (air) { g.beginPath(); g.moveTo(x, y - 3); g.lineTo(x + 3, y + 2.5); g.lineTo(x - 3, y + 2.5); g.closePath(); g.fill(); }
+    else g.fillRect(x - 2.5, y - 2.5, 5, 5);
+  }
+  g.restore();
+  setFont(g, 500, Math.max(11, H * 0.022), MONO);
+  g.textAlign = 'left';
+  const lx = W * 0.08, ly = H * 0.78;
+  COLD_LINES.forEach((l, i) => {
+    if (t < l.at) return;
+    const k = Math.min(l.text.length, Math.floor((t - l.at) * 38));
+    const txt = l.text.slice(0, k) + ((t - l.at) * 38 < l.text.length + 4 && Math.sin(t * 20) > 0 ? '▍' : '');
+    g.fillStyle = i === 0 ? 'rgba(120,255,190,0.9)' : (i === 1 ? 'rgba(255,140,120,0.95)' : 'rgba(220,235,245,0.85)');
+    g.fillText(txt, lx, ly + i * H * 0.04);
+  });
+  if (Math.random() < 0.06) drawGlitch(g, W, H, 0.2);
+}
 
 const intro = { active: false, t: 0, fired: {}, transitioning: false };
 
@@ -2186,7 +2459,9 @@ function renderNews(t) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
-  if (t < GRID_START) {
+  if (t < COLD_END) {
+    drawColdOpen(g, W, H, t);
+  } else if (t < GRID_START) {
     const seg = SEGMENTS.find((s) => t >= s.start && t < s.end) || SEGMENTS[SEGMENTS.length - 1];
     const lt = t - seg.start;
     const z = 1.0 + lt * 0.012;
@@ -2914,8 +3189,9 @@ const viewBtn = $('viewBtn');
 viewBtn.addEventListener('click', () => {
   if (ctrl.mode === 'free') {
     ctrl.mode = 'tactical';
-    ctrl.tPitch = -1.05;
-    ctrl.tFov = 50;
+    ctrl.tYaw = Math.round((ctrl.yaw - Math.PI) / (Math.PI * 2)) * Math.PI * 2 + Math.PI;
+    ctrl.tPitch = -0.62;
+    ctrl.tFov = 58;
     viewBtn.innerHTML = '戰術高空偵查<span class="m">RECON</span>';
     viewBtn.classList.add('on');
     reticle.classList.add('show');
@@ -2928,6 +3204,7 @@ viewBtn.addEventListener('click', () => {
     viewBtn.classList.remove('on');
     reticle.classList.remove('show');
   }
+  if (typeof updateObjective === 'function') updateObjective();
 });
 const fpsBtn = $('fpsBtn');
 let fpsOn = false;
@@ -2941,104 +3218,1732 @@ sndBtn.addEventListener('click', () => {
   audio.setEnabled(!audio.enabled);
   sndBtn.classList.toggle('on', audio.enabled);
 });
-$('replayBtn').addEventListener('click', () => { if (state === 'play') startIntro(); });
-$('skip').addEventListener('click', () => { if (state === 'intro' && !intro.transitioning) skipIntro(); });
 
 /* =========================================================
-   Flow: boot → intro → dolly → play
+   Voice: native Android TTS bridge → Web Speech → subtitles only
    ========================================================= */
-let state = 'boot';
-const flashEl = $('flash');
-
-function startIntro() {
-  state = 'intro';
-  intro.active = true;
-  intro.t = 0;
-  intro.fired = {};
-  intro.transitioning = false;
-  dolly.active = false;
-  ledMode = 'news';
-  newsEl.classList.remove('hidden', 'out');
-  alertBox.classList.remove('show');
-  hud.classList.remove('show');
-  joyZone.classList.add('disabled');
-  joyZone.classList.remove('show');
-  joyReset();
-  look.touches.clear(); look.active = false; look.vYaw = 0; look.vPitch = 0;
-  setIntroCamera();
-  audio.setAmbience(0.16, 0.4);
-  audio.ticks(0.15, 18, 0.5);
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function fireOnce(key, fn) {
-  if (intro.fired[key]) return;
-  intro.fired[key] = true;
-  fn();
-}
-function showAlert() {
-  alertBox.classList.add('show');
-  $('alertTime').textContent = taipeiClock().hms + ' TPE';
-  ledMode = 'alert';
-  audio.alertTone();
-  audio.siren(4.2);
-  if (navigator.vibrate) {
-    try { navigator.vibrate([300, 100, 300, 100, 600]); } catch (e) { /* vibration unavailable */ }
+class Voice {
+  constructor() {
+    this.native = window.AndroidNative || null;
+    this.web = ('speechSynthesis' in window) ? window.speechSynthesis : null;
+    this.el = $('subs');
+    this.timer = 0;
+    this.langCache = {};
+    this.enabled = true;
   }
-  flashEl.style.transition = 'none';
-  flashEl.style.opacity = '0.22';
-  requestAnimationFrame(() => {
-    flashEl.style.transition = 'opacity 0.5s ease';
-    flashEl.style.opacity = '0';
-  });
-}
-function beginTransition() {
-  if (intro.transitioning) return;
-  intro.transitioning = true;
-  newsEl.classList.add('out');
-  audio.whoosh();
-  audio.setAmbience(1.0, 1.4);
-  dolly.active = true;
-  dolly.t = 0;
-  setTimeout(() => {
-    if (intro.transitioning) {
-      newsEl.classList.add('hidden');
-      intro.active = false;
+  nativeReady() {
+    if (!this.native) return false;
+    try { return !!this.native.isReady(); } catch (e) { return false; }
+  }
+  hasLang(lang) {
+    if (this.nativeReady()) {
+      if (!(lang in this.langCache)) {
+        try { this.langCache[lang] = !!this.native.hasLanguage(lang); } catch (e) { this.langCache[lang] = false; }
+      }
+      return this.langCache[lang];
     }
-  }, 2400);
-  setTimeout(() => { if (state !== 'intro' || intro.transitioning) ledMode = 'news'; }, 4200);
-}
-function skipIntro() {
-  audio.stopSiren();
-  if (!intro.fired.alert) {
-    intro.fired.alert = true;
-    ledMode = 'alert';
+    if (this.web) {
+      const vs = this.web.getVoices();
+      if (!vs.length) return true;
+      const pre = lang.toLowerCase().slice(0, 2);
+      return vs.some((v) => v.lang.replace('_', '-').toLowerCase().startsWith(pre));
+    }
+    return false;
   }
-  beginTransition();
+  estimate(text, lang, rate) {
+    const cjk = /^(zh|ja)/.test(lang);
+    return (cjk ? text.length * 0.23 : text.length * 0.068) / (rate || 1) + 0.6;
+  }
+  say(text, opts) {
+    const o = Object.assign({ lang: 'zh-TW', rate: 1.0, pitch: 1.0, flush: true, who: '', sub: null }, opts || {});
+    const sub = o.sub === null ? text : o.sub;
+    if (sub) this.showSub(o.who, sub, Math.max(1.8, this.estimate(text, o.lang, o.rate)));
+    if (!this.enabled || !audio.enabled) return;
+    if (this.nativeReady() && this.hasLang(o.lang)) {
+      try { this.native.speak(text, o.lang, o.rate, o.pitch, o.flush); } catch (e) { /* bridge unavailable */ }
+      return;
+    }
+    if (this.web && this.hasLang(o.lang)) {
+      try {
+        if (o.flush) this.web.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = o.lang; u.rate = o.rate; u.pitch = o.pitch; u.volume = 1;
+        const vs = this.web.getVoices();
+        const v = vs.find((x) => x.lang.replace('_', '-') === o.lang) || vs.find((x) => x.lang.toLowerCase().startsWith(o.lang.slice(0, 2).toLowerCase()));
+        if (v) u.voice = v;
+        this.web.speak(u);
+      } catch (e) { /* speech unavailable */ }
+    }
+  }
+  stop() {
+    if (this.nativeReady()) { try { this.native.stop(); } catch (e) { /* ignore */ } }
+    if (this.web) { try { this.web.cancel(); } catch (e) { /* ignore */ } }
+    this.hideSub();
+  }
+  showSub(who, text, dur) {
+    this.el.innerHTML = (who ? `<span class="who">${escapeHtml(who)}</span>` : '') + escapeHtml(text);
+    this.el.classList.add('show');
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.hideSub(), dur * 1000);
+  }
+  hideSub() { this.el.classList.remove('show'); }
 }
-function updateIntro(dt) {
-  intro.t += dt;
-  const t = intro.t;
-  SEGMENTS.forEach((s, i) => {
-    if (t >= s.start) fireOnce('seg' + i, () => { audio.sting(s.sting); audio.staticBurst(0.24, 0.22); });
-  });
-  if (t >= GRID_START) fireOnce('grid', () => { audio.sting('grid'); audio.staticBurst(0.3, 0.26); });
-  if (t >= ALERT_AT) fireOnce('alert', showAlert);
-  if (t >= TRANSITION_AT) fireOnce('transition', beginTransition);
-  if (intro.active) renderNews(t);
-}
-function enterPlay() {
-  state = 'play';
-  intro.transitioning = false;
-  intro.active = false;
-  newsEl.classList.add('hidden');
-  hud.classList.add('show');
-  joyZone.classList.remove('disabled');
-  joyZone.classList.add('show');
-  hintEl.style.opacity = '1';
-  setTimeout(() => { hintEl.style.opacity = '0'; }, 6000);
-  fx.nextLightning = 2.5;
-  fx.nextArty = 3.5;
+const voice = new Voice();
+if (voice.web) { try { voice.web.getVoices(); voice.web.onvoiceschanged = () => { voice.langCache = {}; }; } catch (e) { /* ignore */ } }
+
+function nativeVibrate(pattern) {
+  if (window.AndroidNative && window.AndroidNative.vibrate) {
+    try { window.AndroidNative.vibrate(pattern.join(',')); return; } catch (e) { /* fall through */ }
+  }
+  if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) { /* ignore */ } }
 }
 
+/* =========================================================
+   Extra synthesized sounds for combat
+   ========================================================= */
+AudioEngine.prototype.launch = function (delay, strength) {
+  if (!this.ready || !this.enabled) return;
+  const t = this.now() + Math.max(0, delay);
+  const n = this.src(this.noise, false, 0.8);
+  const bp = this.filter('bandpass', 400, 0.7);
+  const g = this.gain(0);
+  n.connect(bp); bp.connect(g); g.connect(this.sfx); g.connect(this.verb);
+  bp.frequency.setValueAtTime(260, t);
+  bp.frequency.exponentialRampToValueAtTime(2200, t + 0.5);
+  bp.frequency.exponentialRampToValueAtTime(700, t + 1.8);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(strength * 0.55, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 1.9);
+  n.start(t, Math.random() * 2); n.stop(t + 2.0);
+  const o = this.ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(48, t);
+  o.frequency.exponentialRampToValueAtTime(30, t + 0.9);
+  const lp = this.filter('lowpass', 160, 0.7);
+  const og = this.gain(0);
+  og.gain.setValueAtTime(0, t);
+  og.gain.linearRampToValueAtTime(strength * 0.4, t + 0.03);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+  o.connect(lp); lp.connect(og); og.connect(this.sfx);
+  o.start(t); o.stop(t + 1.1);
+};
+AudioEngine.prototype.impact = function (delay, strength) {
+  this.boom(delay, strength, 'arty');
+  this.boom(delay + 0.02, strength * 0.6, 'flak');
+  if (strength > 0.6) this.rattle(delay + 0.08, strength * 0.18);
+};
+AudioEngine.prototype.gun = function (delay, count, strength) {
+  for (let i = 0; i < count; i++) this.boom(delay + i * rr(0.12, 0.2), strength, 'flak');
+};
+AudioEngine.prototype.ping = function () {
+  if (!this.ready || !this.enabled) return;
+  const t = this.now();
+  const o = this.ctx.createOscillator();
+  o.type = 'sine'; o.frequency.setValueAtTime(1320, t);
+  const g = this.gain(0);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.12, t + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 0.9);
+  o.connect(g); g.connect(this.sfx); g.connect(this.verb);
+  o.start(t); o.stop(t + 1.0);
+};
+AudioEngine.prototype.click = function () {
+  if (!this.ready || !this.enabled) return;
+  const t = this.now();
+  const o = this.ctx.createOscillator();
+  o.type = 'square'; o.frequency.setValueAtTime(2400, t);
+  const g = this.gain(0);
+  g.gain.setValueAtTime(0.05, t);
+  g.gain.exponentialRampToValueAtTime(0.0005, t + 0.05);
+  o.connect(g); g.connect(this.sfx);
+  o.start(t); o.stop(t + 0.06);
+};
+AudioEngine.prototype.heartbeat = function (delay, strength) {
+  if (!this.ready || !this.enabled) return;
+  [0, 0.26].forEach((off, i) => {
+    const t = this.now() + delay + off;
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(62, t);
+    o.frequency.exponentialRampToValueAtTime(36, t + 0.22);
+    const g = this.gain(0);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(strength * (i ? 0.6 : 1), t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.3);
+    o.connect(g); g.connect(this.sfx);
+    o.start(t); o.stop(t + 0.32);
+  });
+};
+AudioEngine.prototype.klaxon = function (count) {
+  if (!this.ready || !this.enabled) return;
+  for (let i = 0; i < count; i++) {
+    const t = this.now() + i * 0.42;
+    const o = this.ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(i % 2 ? 620 : 760, t);
+    const lp = this.filter('lowpass', 1800, 0.7);
+    const g = this.gain(0);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.07, t + 0.01);
+    g.gain.setValueAtTime(0.07, t + 0.3);
+    g.gain.linearRampToValueAtTime(0, t + 0.34);
+    o.connect(lp); lp.connect(g); g.connect(this.sfx);
+    o.start(t); o.stop(t + 0.36);
+  }
+};
+AudioEngine.prototype.jet = function (delay, strength) {
+  if (!this.ready || !this.enabled) return;
+  const t = this.now() + delay;
+  const n = this.src(this.noise, false, 0.5);
+  const bp = this.filter('bandpass', 600, 0.6);
+  const g = this.gain(0);
+  n.connect(bp); bp.connect(g); g.connect(this.sfx); g.connect(this.verb);
+  bp.frequency.setValueAtTime(300, t);
+  bp.frequency.linearRampToValueAtTime(1800, t + 1.6);
+  bp.frequency.exponentialRampToValueAtTime(220, t + 3.6);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(strength * 0.5, t + 1.5);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 3.8);
+  n.start(t, Math.random()); n.stop(t + 3.9);
+};
+
+/* =========================================================
+   City: coastal road, shops, street lamps, traffic
+   ========================================================= */
+const ROAD_Z = -436;
+const ROAD_HALF = 1480;
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.32, metalness: 0.15, envMapIntensity: 0.8 });
+const road = new THREE.Mesh(new THREE.BoxGeometry(ROAD_HALF * 2, 0.2, 15), roadMat);
+road.position.set(0, 4.1, ROAD_Z);
+road.receiveShadow = true;
+scene.add(road);
+const walkMat = new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.6, metalness: 0.05 });
+box(scene, ROAD_HALF * 2, 0.45, 5, 0, 4.22, ROAD_Z - 10, walkMat, false);
+box(scene, ROAD_HALF * 2, 0.45, 5, 0, 4.22, ROAD_Z + 10, walkMat, false);
+{
+  const marks = [];
+  for (let x = -ROAD_HALF + 6; x < ROAD_HALF; x += 14) marks.push(new THREE.Vector3(x, 4.22, ROAD_Z));
+  const markMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.5, 0.35) });
+  instancedPoints(marks, new THREE.BoxGeometry(5, 0.04, 0.22), markMat);
+}
+const streetLamps = [];
+const lampPools = [];
+for (let x = -ROAD_HALF + 20; x < ROAD_HALF; x += 38) {
+  streetLamps.push(new THREE.Vector3(x, 4.4, ROAD_Z - 9));
+  streetLamps.push(new THREE.Vector3(x + 19, 4.4, ROAD_Z + 9));
+  lampPools.push(new THREE.Vector3(x, 4.26, ROAD_Z - 5));
+  lampPools.push(new THREE.Vector3(x + 19, 4.26, ROAD_Z + 5));
+}
+{
+  const poleGeo = new THREE.CylinderGeometry(0.12, 0.16, 9, 6); poleGeo.translate(0, 4.5, 0);
+  instancedPoints(streetLamps, poleGeo, metalMat);
+  const headGeo = new THREE.BoxGeometry(1.4, 0.28, 0.5); headGeo.translate(0, 9.0, 0);
+  instancedPoints(streetLamps, headGeo, lampMat);
+  const poolGeo = new THREE.PlaneGeometry(16, 16); poolGeo.rotateX(-Math.PI / 2);
+  const poolMat = new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(0.5, 0.32, 0.14), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
+  const poolMesh = instancedPoints(lampPools, poolGeo, poolMat);
+  poolMesh.renderOrder = 2;
+}
+/* Shopfronts along the coastal road */
+const SHOP_COLORS = ['#ffd9a0', '#9fe8ff', '#ff8fc8', '#ffe27a', '#b7ffdf', '#ffffff', '#ff9d6a'];
+const shopSlots = [];
+for (let x = -ROAD_HALF + 10; x < ROAD_HALF - 10;) {
+  const w = rr(12, 26);
+  const h = rr(6, 11);
+  shopSlots.push({ x: x + w / 2, w, h, c: pick(SHOP_COLORS), lit: rand() < 0.82 });
+  x += w + rr(0.5, 3);
+}
+{
+  const shopMat = new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 0.85, metalness: 0.05 });
+  const shops = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), shopMat, shopSlots.length);
+  const front = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.6, 1.6) }), shopSlots.length);
+  const sign = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.4, 2.4) }), shopSlots.length);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const c = new THREE.Color();
+  shopSlots.forEach((s, i) => {
+    m.compose(new THREE.Vector3(s.x, 4 + s.h / 2, ROAD_Z - 17), q, new THREE.Vector3(s.w, s.h, 9));
+    shops.setMatrixAt(i, m);
+    m.compose(new THREE.Vector3(s.x, 4 + 1.6, ROAD_Z - 12.45), q, new THREE.Vector3(s.w * 0.86, 2.8, 1));
+    front.setMatrixAt(i, m);
+    c.set(s.c).multiplyScalar(s.lit ? 1 : 0.05);
+    front.setColorAt(i, c);
+    m.compose(new THREE.Vector3(s.x + rr(-s.w * 0.2, s.w * 0.2), 4 + 3.6, ROAD_Z - 12.3), q, new THREE.Vector3(rr(3, s.w * 0.6), 0.9, 1));
+    sign.setMatrixAt(i, m);
+    c.set(pick(SHOP_COLORS)).multiplyScalar(s.lit ? 1 : 0.1);
+    sign.setColorAt(i, c);
+  });
+  [shops, front, sign].forEach((im) => {
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    city.add(im);
+  });
+  shops.receiveShadow = true;
+}
+
+/* Traffic */
+const CAR_N = IS_MOBILE ? 96 : 150;
+const cars = [];
+const CAR_COLORS = ['#1a1c20', '#2b2f36', '#5a5e66', '#d8d8d4', '#5a1a1a', '#1a2a44', '#33363b'];
+const carBodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.6 });
+const carBody = new THREE.InstancedMesh((() => { const g = new THREE.BoxGeometry(4.3, 1.25, 1.85); g.translate(0, 0.85, 0); return g; })(), carBodyMat, CAR_N);
+const carCab = new THREE.InstancedMesh((() => { const g = new THREE.BoxGeometry(2.2, 0.7, 1.6); g.translate(-0.2, 1.8, 0); return g; })(), new THREE.MeshStandardMaterial({ color: 0x0c1016, roughness: 0.15, metalness: 0.8 }), CAR_N);
+const carHead = new THREE.InstancedMesh((() => { const g = new THREE.BoxGeometry(0.12, 0.22, 1.5); g.translate(2.18, 0.9, 0); return g; })(), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.6, 4) }), CAR_N);
+const carTail = new THREE.InstancedMesh((() => { const g = new THREE.BoxGeometry(0.12, 0.22, 1.5); g.translate(-2.18, 0.95, 0); return g; })(), new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 0.08, 0.05) }), CAR_N);
+const carBeam = new THREE.InstancedMesh((() => { const g = new THREE.PlaneGeometry(14, 5); g.rotateX(-Math.PI / 2); g.translate(9, 0.1, 0); return g; })(),
+  new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(0.55, 0.52, 0.45), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), CAR_N);
+carBeam.renderOrder = 2;
+for (let i = 0; i < CAR_N; i++) {
+  const lane = i % 2;
+  cars.push({ lane, x: rr(-ROAD_HALF, ROAD_HALF), speed: rr(9, 17), base: 0 });
+  carBody.setColorAt(i, new THREE.Color(pick(CAR_COLORS)));
+}
+carBody.instanceColor.needsUpdate = true;
+[carBody, carCab, carHead, carTail, carBeam].forEach((im) => { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); });
+carBody.castShadow = true;
+const _cm = new THREE.Matrix4();
+const _cq = new THREE.Quaternion();
+const _cp = new THREE.Vector3();
+const _cs = new THREE.Vector3(1, 1, 1);
+const _yAxis = new THREE.Vector3(0, 1, 0);
+const QUAT_EAST = new THREE.Quaternion();
+const QUAT_WEST = new THREE.Quaternion().setFromAxisAngle(_yAxis, Math.PI);
+function updateTraffic(dt, panic) {
+  const k = panic ? 1.5 : 1.0;
+  for (let i = 0; i < CAR_N; i++) {
+    const c = cars[i];
+    const dir = c.lane === 0 ? 1 : -1;
+    c.x += dir * c.speed * k * dt;
+    if (c.x > ROAD_HALF) c.x = -ROAD_HALF;
+    if (c.x < -ROAD_HALF) c.x = ROAD_HALF;
+    _cp.set(c.x, 4.2, ROAD_Z + (c.lane === 0 ? 3.4 : -3.4));
+    _cm.compose(_cp, c.lane === 0 ? QUAT_EAST : QUAT_WEST, _cs);
+    carBody.setMatrixAt(i, _cm); carCab.setMatrixAt(i, _cm); carHead.setMatrixAt(i, _cm); carTail.setMatrixAt(i, _cm); carBeam.setMatrixAt(i, _cm);
+  }
+  carBody.instanceMatrix.needsUpdate = true; carCab.instanceMatrix.needsUpdate = true;
+  carHead.instanceMatrix.needsUpdate = true; carTail.instanceMatrix.needsUpdate = true; carBeam.instanceMatrix.needsUpdate = true;
+}
+
+/* =========================================================
+   Crowd: plaza in front of the LED wall + sidewalks
+   ========================================================= */
+const CROWD_N = IS_MOBILE ? 380 : 620;
+const PLAZA = { x0: -24, x1: 142, z0: -372, z1: -306 };
+const SHELTERS = [new THREE.Vector3(-36, 4, -318), new THREE.Vector3(154, 4, -318), new THREE.Vector3(-300, 4, ROAD_Z - 9), new THREE.Vector3(330, 4, ROAD_Z - 9), new THREE.Vector3(-820, 4, ROAD_Z - 9), new THREE.Vector3(820, 4, ROAD_Z - 9)];
+const crowd = [];
+const crowdBodyGeo = new THREE.CapsuleGeometry(0.21, 0.98, 3, 7); crowdBodyGeo.translate(0, 0.71, 0);
+const crowdHeadGeo = new THREE.SphereGeometry(0.12, 8, 6); crowdHeadGeo.translate(0, 1.6, 0);
+const crowdUmbGeo = new THREE.ConeGeometry(0.58, 0.26, 9, 1, true); crowdUmbGeo.translate(0, 2.02, 0);
+const crowdBody = new THREE.InstancedMesh(crowdBodyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), CROWD_N);
+const crowdHead = new THREE.InstancedMesh(crowdHeadGeo, new THREE.MeshStandardMaterial({ color: 0xc89a7a, roughness: 0.7 }), CROWD_N);
+const crowdUmb = new THREE.InstancedMesh(crowdUmbGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, side: THREE.DoubleSide }), CROWD_N);
+const COAT_COLORS = ['#22252b', '#3a3f48', '#4b3a2e', '#2b3a4a', '#5b5f66', '#6a2e2e', '#2e4a3a', '#8a8f96', '#1c1c1f'];
+const UMB_COLORS = ['#0e0f12', '#1d2a44', '#7a1d24', '#2c5a48', '#c8c8c2', '#d6b23a', '#3b2b5a', '#18324a'];
+for (let i = 0; i < CROWD_N; i++) {
+  const onPlaza = i < CROWD_N * 0.56;
+  const p = {
+    plaza: onPlaza,
+    x: onPlaza ? rr(PLAZA.x0, PLAZA.x1) : rr(-ROAD_HALF, ROAD_HALF),
+    z: onPlaza ? rr(PLAZA.z0, PLAZA.z1) : (rand() < 0.5 ? ROAD_Z - 10 + rr(-1.6, 1.6) : ROAD_Z + 10 + rr(-1.6, 1.6)),
+    tx: 0, tz: 0, speed: rr(1.1, 1.6), phase: rr(0, 6.28), yaw: 0,
+    mode: onPlaza ? 'watch' : 'walk', wait: rr(0, 8), dir: rand() < 0.5 ? 1 : -1,
+    umb: rand() < 0.62, hidden: false, scale: rr(0.92, 1.08), shelter: null
+  };
+  p.tx = p.x; p.tz = p.z;
+  p.yaw = onPlaza ? Math.PI + rr(-0.5, 0.5) : (p.dir > 0 ? -Math.PI / 2 : Math.PI / 2);
+  crowd.push(p);
+  crowdBody.setColorAt(i, new THREE.Color(pick(COAT_COLORS)));
+  crowdUmb.setColorAt(i, new THREE.Color(pick(UMB_COLORS)));
+}
+crowdBody.instanceColor.needsUpdate = true;
+crowdUmb.instanceColor.needsUpdate = true;
+[crowdBody, crowdHead, crowdUmb].forEach((im) => { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); });
+const _pm = new THREE.Matrix4();
+const _pq = new THREE.Quaternion();
+const _pp = new THREE.Vector3();
+const _ps = new THREE.Vector3();
+const _ZERO_S = new THREE.Vector3(0, 0, 0);
+const LEAN_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.22);
+let crowdTick = 0;
+let crowdPanicPrev = false;
+function nearestShelter(x, z) {
+  let best = SHELTERS[0], bd = Infinity;
+  for (const s of SHELTERS) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+function updateCrowd(dt, t, panic) {
+  const camD = Math.hypot(camera.position.x - 60, camera.position.z - ROAD_Z);
+  crowdTick += dt;
+  if (camD > 1600 && crowdTick < 0.5) return;
+  const step = crowdTick; crowdTick = 0;
+  if (panic !== crowdPanicPrev) {
+    crowdPanicPrev = panic;
+    for (const p of crowd) {
+      if (panic) { p.mode = 'flee'; p.shelter = nearestShelter(p.x, p.z); p.speed = rr(3.2, 4.6); p.wait = rr(0, 1.2); }
+      else if (p.hidden) { p.mode = 'emerge'; p.wait = rr(0, 14); }
+      else { p.mode = p.plaza ? 'watch' : 'walk'; p.speed = rr(1.1, 1.6); }
+    }
+  }
+  const umbOn = cur.rain > 0.25;
+  for (let i = 0; i < CROWD_N; i++) {
+    const p = crowd[i];
+    let moving = false;
+    if (p.mode === 'flee') {
+      if (p.wait > 0) { p.wait -= step; }
+      else {
+        const dx = p.shelter.x - p.x, dz = p.shelter.z - p.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 1.5) { p.hidden = true; p.mode = 'sheltered'; }
+        else {
+          const s = Math.min(d, p.speed * step);
+          p.x += dx / d * s; p.z += dz / d * s;
+          p.yaw = Math.atan2(dx, dz);
+          moving = true;
+        }
+      }
+    } else if (p.mode === 'emerge') {
+      p.wait -= step;
+      if (p.wait <= 0) {
+        const s = nearestShelter(p.x, p.z);
+        p.x = s.x + rr(-2, 2); p.z = s.z + rr(-2, 2);
+        p.hidden = false;
+        if (p.plaza) { p.mode = 'watch'; p.tx = rr(PLAZA.x0, PLAZA.x1); p.tz = rr(PLAZA.z0, PLAZA.z1); p.wait = 0; p.going = true; }
+        else { p.mode = 'walk'; p.z = (rand() < 0.5 ? ROAD_Z - 10 : ROAD_Z + 10) + rr(-1.6, 1.6); }
+        p.speed = rr(1.1, 1.6);
+      }
+    } else if (p.mode === 'watch') {
+      if (p.going) {
+        const dx = p.tx - p.x, dz = p.tz - p.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.4) { p.going = false; p.wait = rr(6, 26); p.yaw = Math.PI + rr(-0.5, 0.5); }
+        else { const s = Math.min(d, p.speed * step); p.x += dx / d * s; p.z += dz / d * s; p.yaw = Math.atan2(dx, dz); moving = true; }
+      } else {
+        p.wait -= step;
+        if (p.wait <= 0) { p.tx = clamp(p.x + rr(-14, 14), PLAZA.x0, PLAZA.x1); p.tz = clamp(p.z + rr(-10, 10), PLAZA.z0, PLAZA.z1); p.going = true; }
+      }
+    } else if (p.mode === 'walk') {
+      p.x += p.dir * p.speed * step;
+      if (p.x > ROAD_HALF) p.x = -ROAD_HALF;
+      if (p.x < -ROAD_HALF) p.x = ROAD_HALF;
+      p.yaw = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      moving = true;
+    }
+    if (p.hidden) {
+      _pm.compose(_pp.set(p.x, -50, p.z), _pq, _ZERO_S);
+      crowdBody.setMatrixAt(i, _pm); crowdHead.setMatrixAt(i, _pm); crowdUmb.setMatrixAt(i, _pm);
+      continue;
+    }
+    const run = p.mode === 'flee';
+    const bob = moving ? Math.abs(Math.sin(t * (run ? 11 : 6.5) + p.phase)) * (run ? 0.12 : 0.05) : Math.sin(t * 1.3 + p.phase) * 0.008;
+    _pq.setFromAxisAngle(_yAxis, p.yaw);
+    if (run) _pq.multiply(LEAN_Q);
+    _ps.setScalar(p.scale);
+    _pm.compose(_pp.set(p.x, (p.z < -421 ? 4.45 : 4.02) + bob, p.z), _pq, _ps);
+    crowdBody.setMatrixAt(i, _pm); crowdHead.setMatrixAt(i, _pm);
+    if (p.umb && umbOn && !run) crowdUmb.setMatrixAt(i, _pm);
+    else { _pm.compose(_pp.set(p.x, -50, p.z), _pq, _ZERO_S); crowdUmb.setMatrixAt(i, _pm); }
+  }
+  crowdBody.instanceMatrix.needsUpdate = true;
+  crowdHead.instanceMatrix.needsUpdate = true;
+  crowdUmb.instanceMatrix.needsUpdate = true;
+}
+
+/* =========================================================
+   Combat FX: smoke, flashes, sparks, rings, lights, shake
+   ========================================================= */
+const smokeTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const r = mulberry32(99);
+  for (let i = 0; i < 26; i++) {
+    const x = 64 + (r() - 0.5) * 44, y = 64 + (r() - 0.5) * 44, rad = 18 + r() * 30;
+    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+    grd.addColorStop(0, 'rgba(255,255,255,0.16)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const SMOKE_N = IS_MOBILE ? 220 : 340;
+const smokePool = [];
+for (let i = 0; i < SMOKE_N; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0x5a5e64, transparent: true, depthWrite: false, opacity: 0, fog: true }));
+  sp.visible = false; sp.renderOrder = 3;
+  scene.add(sp);
+  smokePool.push({ sp, active: false, age: 0, life: 1, s0: 1, s1: 2, vel: new THREE.Vector3(), a0: 0.6 });
+}
+let smokeIdx = 0;
+function puff(pos, opts) {
+  const o = Object.assign({ life: 2.2, s0: 3, s1: 9, color: 0x55595e, alpha: 0.55, vy: 1.2, spread: 0.6 }, opts || {});
+  const p = smokePool[smokeIdx++ % SMOKE_N];
+  p.active = true; p.age = 0; p.life = o.life; p.s0 = o.s0; p.s1 = o.s1; p.a0 = o.alpha;
+  p.vel.set(rr(-o.spread, o.spread), o.vy, rr(-o.spread, o.spread));
+  p.sp.position.copy(pos);
+  p.sp.material.color.set(o.color);
+  p.sp.material.rotation = rr(0, 6.28);
+  p.sp.visible = true;
+}
+const FLASH_N = 28;
+const flashPool = [];
+for (let i = 0; i < FLASH_N; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(5, 2.4, 0.8), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+  sp.visible = false; sp.renderOrder = 4;
+  scene.add(sp);
+  flashPool.push({ sp, active: false, age: 0, life: 0.6, size: 20 });
+}
+let flashIdx = 0;
+function flashAt(pos, size, life, color) {
+  const f = flashPool[flashIdx++ % FLASH_N];
+  f.active = true; f.age = 0; f.life = life || 0.6; f.size = size;
+  f.sp.position.copy(pos);
+  f.sp.material.color.copy(color || new THREE.Color(5, 2.4, 0.8));
+  f.sp.visible = true;
+}
+const SPARK_N = 600;
+const sparkPos = new Float32Array(SPARK_N * 3).fill(-9999);
+const sparkVel = new Float32Array(SPARK_N * 3);
+const sparkLife = new Float32Array(SPARK_N);
+const sparkGeo = new THREE.BufferGeometry();
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: new THREE.Color(4, 1.9, 0.6), size: 1.4, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, map: glowTex }));
+sparks.frustumCulled = false;
+scene.add(sparks);
+let sparkIdx = 0;
+function sparkBurst(pos, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const k = sparkIdx++ % SPARK_N;
+    sparkPos[k * 3] = pos.x; sparkPos[k * 3 + 1] = pos.y; sparkPos[k * 3 + 2] = pos.z;
+    const th = rr(0, 6.28), ph = rr(-0.2, 1.4);
+    const v = speed * rr(0.3, 1);
+    sparkVel[k * 3] = Math.cos(th) * Math.cos(ph) * v;
+    sparkVel[k * 3 + 1] = Math.sin(ph) * v;
+    sparkVel[k * 3 + 2] = Math.sin(th) * Math.cos(ph) * v;
+    sparkLife[k] = rr(0.6, 1.6);
+  }
+}
+const fxLights = [];
+for (let i = 0; i < 3; i++) {
+  const L = new THREE.PointLight(0xff8a3a, 0, 700, 1.5);
+  L.position.set(0, -100, 0);
+  scene.add(L);
+  fxLights.push({ L, v: 0 });
+}
+let fxLightIdx = 0;
+const rings = [];
+for (let i = 0; i < 4; i++) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.6, 3.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  m.visible = false;
+  scene.add(m);
+  rings.push({ m, active: false, age: 0, life: 1.4, size: 80 });
+}
+function ringAt(pos, size, color) {
+  const r = rings.find((x) => !x.active) || rings[0];
+  r.active = true; r.age = 0; r.size = size;
+  r.m.position.copy(pos);
+  r.m.lookAt(camera.position);
+  r.m.material.color.copy(color || new THREE.Color(0.4, 2.6, 3.2));
+  r.m.visible = true;
+}
+const fires = [];
+function addFire(group, offset, size) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(4.5, 1.6, 0.35), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+  sp.position.copy(offset);
+  sp.scale.set(size, size * 1.4, 1);
+  group.add(sp);
+  fires.push({ sp, group, size, phase: rr(0, 6), smokeAcc: 0 });
+}
+function clearFires(group) {
+  for (let i = fires.length - 1; i >= 0; i--) {
+    if (fires[i].group === group) { group.remove(fires[i].sp); fires.splice(i, 1); }
+  }
+}
+let shake = 0;
+const _tmpV = new THREE.Vector3();
+const _tmpV2 = new THREE.Vector3();
+
+function explosion(pos, scale, opts) {
+  const o = opts || {};
+  const water = pos.y < 3;
+  flashAt(pos, 34 * scale, 0.7);
+  flashAt(_tmpV.copy(pos).add(new THREE.Vector3(0, 4 * scale, 0)), 18 * scale, 1.1, new THREE.Color(4, 1.3, 0.3));
+  sparkBurst(pos, Math.floor(36 * scale), 34 * Math.sqrt(scale));
+  for (let i = 0; i < Math.ceil(6 * scale); i++) {
+    puff(_tmpV2.copy(pos).add(new THREE.Vector3(rr(-3, 3) * scale, rr(0, 4) * scale, rr(-3, 3) * scale)),
+      { life: rr(3, 5.5), s0: 6 * scale, s1: 26 * scale, color: water ? 0x9aa2aa : 0x3a3c40, alpha: water ? 0.5 : 0.62, vy: water ? 5 : 2.4, spread: 2 });
+  }
+  if (water) {
+    for (let i = 0; i < 6; i++) puff(_tmpV2.copy(pos).add(new THREE.Vector3(rr(-2, 2), i * 3 * scale, rr(-2, 2))), { life: 1.8, s0: 4 * scale, s1: 10 * scale, color: 0xd8e0e8, alpha: 0.55, vy: 9, spread: 1 });
+  }
+  const fl = fxLights[fxLightIdx++ % fxLights.length];
+  fl.L.position.copy(pos).add(new THREE.Vector3(0, 6, 0));
+  fl.v = 2600 * scale;
+  fx.arty = Math.max(fx.arty, Math.min(1.1, 0.55 * scale));
+  fx.artyDir.copy(pos).sub(camera.position).normalize();
+  oceanLightPos[7].set(pos.x, Math.max(6, pos.y), pos.z, Math.min(4, 2.6 * scale));
+  oceanLightCol[7].setRGB(1.0, 0.45, 0.15);
+  const d = pos.distanceTo(camera.position);
+  if (!o.silent) audio.impact(Math.min(1.2, d / 340 * 0.35), clamp(1.2 - d / 1800, 0.25, 1.0) * Math.min(1.2, 0.6 + scale * 0.3));
+  shake = Math.max(shake, clamp(1.4 - d / 900, 0.1, 1.2) * Math.min(1.3, scale));
+}
+
+/* Projectiles */
+const PROJ_N = 48;
+const projectiles = [];
+for (let i = 0; i < PROJ_N; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(6, 3, 1), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+  sp.visible = false; sp.renderOrder = 5;
+  scene.add(sp);
+  projectiles.push({ sp, active: false, p0: new THREE.Vector3(), p1: new THREE.Vector3(), c: new THREE.Vector3(), t: 0, dur: 1, kind: 'missile', cb: null, stopAt: 1, acc: 0, prev: new THREE.Vector3() });
+}
+const PROJ_STYLE = {
+  missile: { size: 7, color: new THREE.Color(6, 3.2, 1.2), smoke: 0.022, arc: 0.22, dur: [1.4, 1.9] },
+  shell: { size: 2.6, color: new THREE.Color(6, 4, 2), smoke: 0, arc: 0.12, dur: [0.7, 0.95] },
+  bullet: { size: 1.5, color: new THREE.Color(5, 3, 1), smoke: 0, arc: 0.02, dur: [0.32, 0.45] },
+  torpedo: { size: 3, color: new THREE.Color(1.6, 3, 4), smoke: 0.05, arc: 0, dur: [1.8, 2.2] },
+  drone: { size: 2.4, color: new THREE.Color(4, 0.5, 0.3), smoke: 0, arc: 0.1, dur: [1.6, 2.1] },
+  interceptor: { size: 4, color: new THREE.Color(2.4, 4, 6), smoke: 0.03, arc: 0.12, dur: [0.6, 0.8] }
+};
+function fire(kind, from, to, opts) {
+  const o = opts || {};
+  return new Promise((resolve) => {
+    const pr = projectiles.find((x) => !x.active);
+    if (!pr) { resolve(to.clone()); return; }
+    const st = PROJ_STYLE[kind];
+    pr.active = true; pr.kind = kind; pr.t = 0; pr.acc = 0;
+    pr.dur = o.dur || rr(st.dur[0], st.dur[1]);
+    pr.p0.copy(from); pr.p1.copy(to);
+    const dist = from.distanceTo(to);
+    pr.c.copy(from).lerp(to, 0.5);
+    if (kind === 'torpedo') { pr.p0.y = 0.4; pr.p1.y = 0.4; pr.c.y = 0.4; }
+    else pr.c.y += dist * st.arc + (kind === 'missile' ? rr(10, 40) : 0);
+    pr.c.x += rr(-1, 1) * dist * 0.06;
+    pr.stopAt = o.stopAt || 1;
+    pr.sp.material.color.copy(st.color);
+    pr.sp.scale.setScalar(st.size);
+    pr.sp.position.copy(from);
+    pr.prev.copy(from);
+    pr.sp.visible = true;
+    pr.cb = resolve;
+  });
+}
+function bezierPoint(a, c, b, t, out) {
+  const u = 1 - t;
+  return out.set(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y, u * u * a.z + 2 * u * t * c.z + t * t * b.z);
+}
+function updateCombatFx(dt, t) {
+  for (const pr of projectiles) {
+    if (!pr.active) continue;
+    pr.t += dt / pr.dur;
+    const st = PROJ_STYLE[pr.kind];
+    const tt = Math.min(pr.t, pr.stopAt);
+    const e = pr.kind === 'missile' || pr.kind === 'interceptor' ? tt * tt * (0.6 + 0.4 * tt) / (0.6 + 0.4) * 1.0 : tt;
+    pr.prev.copy(pr.sp.position);
+    bezierPoint(pr.p0, pr.c, pr.p1, Math.min(1, e + (pr.kind === 'missile' ? 0 : 0)), pr.sp.position);
+    if (pr.kind === 'missile') pr.sp.position.x += Math.sin(t * 30 + pr.p0.x) * 0.3;
+    const flick = 0.75 + 0.25 * Math.sin(t * 60 + pr.p0.z);
+    pr.sp.scale.setScalar(st.size * flick);
+    if (st.smoke > 0) {
+      pr.acc += dt;
+      while (pr.acc > st.smoke) {
+        pr.acc -= st.smoke;
+        if (pr.kind === 'torpedo') puff(pr.sp.position, { life: 2.2, s0: 1.5, s1: 5, color: 0xd6dde4, alpha: 0.45, vy: 0.2, spread: 0.3 });
+        else puff(pr.sp.position, { life: rr(1.6, 2.6), s0: 1.6, s1: 7, color: pr.kind === 'interceptor' ? 0xb8c2cc : 0x8a8e94, alpha: 0.42, vy: 0.4, spread: 0.4 });
+      }
+    }
+    if (pr.t >= pr.stopAt) {
+      pr.active = false;
+      pr.sp.visible = false;
+      const cb = pr.cb; pr.cb = null;
+      if (cb) cb(pr.sp.position.clone());
+    }
+  }
+  for (const p of smokePool) {
+    if (!p.active) continue;
+    p.age += dt;
+    const k = p.age / p.life;
+    if (k >= 1) { p.active = false; p.sp.visible = false; continue; }
+    p.sp.position.addScaledVector(p.vel, dt);
+    p.sp.position.x += 2.2 * dt;
+    const s = lerp(p.s0, p.s1, easeOutCubic(k));
+    p.sp.scale.set(s, s, 1);
+    p.sp.material.opacity = p.a0 * (k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88);
+  }
+  for (const f of flashPool) {
+    if (!f.active) continue;
+    f.age += dt;
+    const k = f.age / f.life;
+    if (k >= 1) { f.active = false; f.sp.visible = false; continue; }
+    const s = f.size * (0.5 + 0.5 * easeOutCubic(Math.min(1, k * 3)));
+    f.sp.scale.set(s, s, 1);
+    f.sp.material.opacity = k < 0.08 ? 1 : Math.exp(-(k - 0.08) * 5);
+  }
+  for (let k = 0; k < SPARK_N; k++) {
+    if (sparkLife[k] <= 0) continue;
+    sparkLife[k] -= dt;
+    if (sparkLife[k] <= 0) { sparkPos[k * 3 + 1] = -9999; continue; }
+    sparkVel[k * 3 + 1] -= 18 * dt;
+    sparkPos[k * 3] += sparkVel[k * 3] * dt;
+    sparkPos[k * 3 + 1] += sparkVel[k * 3 + 1] * dt;
+    sparkPos[k * 3 + 2] += sparkVel[k * 3 + 2] * dt;
+  }
+  sparkGeo.attributes.position.needsUpdate = true;
+  for (const fl of fxLights) {
+    fl.v *= Math.exp(-dt * 4.5);
+    fl.L.intensity = fl.v;
+  }
+  for (const r of rings) {
+    if (!r.active) continue;
+    r.age += dt;
+    const k = r.age / r.life;
+    if (k >= 1) { r.active = false; r.m.visible = false; continue; }
+    const s = r.size * easeOutCubic(k);
+    r.m.scale.set(s, s, s);
+    r.m.lookAt(camera.position);
+    r.m.material.opacity = 1 - k;
+  }
+  for (const f of fires) {
+    const fl = 0.7 + 0.3 * Math.sin(t * 17 + f.phase) * Math.sin(t * 5.3 + f.phase * 2);
+    f.sp.scale.set(f.size * fl, f.size * 1.5 * fl, 1);
+    f.smokeAcc += dt;
+    if (f.smokeAcc > 0.12) {
+      f.smokeAcc = 0;
+      f.sp.getWorldPosition(_tmpV);
+      puff(_tmpV.add(new THREE.Vector3(0, f.size * 0.4, 0)), { life: 4, s0: f.size * 0.6, s1: f.size * 3, color: 0x2e3034, alpha: 0.5, vy: 4, spread: 0.8 });
+    }
+  }
+  shake = Math.max(0, shake - dt * 2.2);
+}
+
+/* =========================================================
+   Unit models
+   ========================================================= */
+const oliveMat = new THREE.MeshStandardMaterial({ color: 0x2e3428, roughness: 0.75, metalness: 0.25 });
+const darkMetal = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.5, metalness: 0.6 });
+const jetMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.45, metalness: 0.55 });
+const hostileJetMat = new THREE.MeshStandardMaterial({ color: 0x3a3f36, roughness: 0.5, metalness: 0.5 });
+const glassMat = new THREE.MeshStandardMaterial({ color: 0x0d1a26, roughness: 0.1, metalness: 0.9 });
+function navLight(group, pos, mat, s) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(s || 0.35, 8, 6), mat);
+  m.position.copy(pos); group.add(m); return m;
+}
+function engineGlow(group, pos, size, color) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: color || new THREE.Color(4, 2.2, 1.0), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+  sp.position.copy(pos); sp.scale.setScalar(size); group.add(sp); return sp;
+}
+function makeWarship(L, hostile) {
+  const g = makeShip(L, 0, 0, 1, rr(0, 6));
+  ships.pop();
+  if (hostile) {
+    navLight(g, new THREE.Vector3(L * 0.1, L * 0.05 + 6, 0), navRed, Math.max(0.5, L * 0.006));
+  }
+  g.visible = false;
+  return g;
+}
+function makeJet(hostile) {
+  const g = new THREE.Group();
+  const sh = new THREE.Shape();
+  sh.moveTo(9, 0); sh.lineTo(2, 1.1); sh.lineTo(-3, 6.2); sh.lineTo(-5.2, 6.2); sh.lineTo(-4.2, 1.4);
+  sh.lineTo(-8, 1.3); sh.lineTo(-8.6, 3.4); sh.lineTo(-9.6, 3.4); sh.lineTo(-9.2, 0);
+  sh.lineTo(-9.6, -3.4); sh.lineTo(-8.6, -3.4); sh.lineTo(-8, -1.3); sh.lineTo(-4.2, -1.4);
+  sh.lineTo(-5.2, -6.2); sh.lineTo(-3, -6.2); sh.lineTo(2, -1.1); sh.lineTo(9, 0);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: true, bevelSize: 0.2, bevelThickness: 0.2, bevelSegments: 1 });
+  geo.rotateX(-Math.PI / 2); geo.translate(0, -0.25, 0);
+  const body = new THREE.Mesh(geo, hostile ? hostileJetMat : jetMat);
+  body.castShadow = true;
+  g.add(body);
+  const fus = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 15, 10), hostile ? hostileJetMat : jetMat);
+  fus.rotation.z = Math.PI / 2; fus.position.set(-0.6, 0.35, 0); g.add(fus);
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), glassMat);
+  canopy.scale.set(2.2, 0.8, 0.9); canopy.position.set(3.6, 1.0, 0); g.add(canopy);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.2, 0.2), hostile ? hostileJetMat : jetMat);
+  fin.position.set(-7.4, 2.0, 0); fin.rotation.z = -0.35; g.add(fin);
+  navLight(g, new THREE.Vector3(-4.4, 0.1, 6.2), navRed, 0.28);
+  navLight(g, new THREE.Vector3(-4.4, 0.1, -6.2), navGreen, 0.28);
+  g.userData.engine = engineGlow(g, new THREE.Vector3(-8.6, 0.35, 0), 3.4);
+  g.visible = false;
+  scene.add(g);
+  return g;
+}
+function makeFlight(n, hostile) {
+  const root = new THREE.Group();
+  const members = [];
+  for (let i = 0; i < n; i++) {
+    const j = makeJet(hostile);
+    scene.remove(j);
+    j.visible = true;
+    const side = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+    j.position.set(-Math.abs(side) * 16, rr(-2, 2), side * 22);
+    root.add(j);
+    members.push(j);
+  }
+  root.userData.members = members;
+  root.visible = false;
+  scene.add(root);
+  return root;
+}
+function makeDroneSwarm(n) {
+  const root = new THREE.Group();
+  const bodyGeo = new THREE.BoxGeometry(2.2, 0.35, 0.5);
+  const wing = new THREE.BoxGeometry(0.5, 0.12, 3.6);
+  const dm = new THREE.MeshStandardMaterial({ color: 0x2a2c2f, roughness: 0.6, metalness: 0.4 });
+  const ds = [];
+  for (let i = 0; i < n; i++) {
+    const d = new THREE.Group();
+    d.add(new THREE.Mesh(bodyGeo, dm));
+    const w = new THREE.Mesh(wing, dm); w.position.x = 0.2; d.add(w);
+    navLight(d, new THREE.Vector3(-1.1, 0.1, 0), navRed, 0.18);
+    d.userData.o = new THREE.Vector3(rr(-30, 30), rr(-10, 10), rr(-30, 30));
+    d.userData.ph = rr(0, 6.28);
+    root.add(d);
+    ds.push(d);
+  }
+  root.userData.members = ds;
+  root.visible = false;
+  scene.add(root);
+  return root;
+}
+function makeTruck(kind) {
+  const g = new THREE.Group();
+  box(g, 10, 1.6, 2.8, 0, 1.6, 0, oliveMat, true);
+  box(g, 2.6, 2.6, 2.8, 4.6, 3.0, 0, oliveMat, true);
+  box(g, 0.1, 0.9, 2.2, 5.92, 3.4, 0, glassMat, false);
+  for (let i = 0; i < 4; i++) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 3.0, 10), darkMetal);
+    w.rotation.x = Math.PI / 2; w.position.set(-3.6 + i * 2.6, 0.65, 0); g.add(w);
+  }
+  if (kind === 'missile') {
+    const pod = new THREE.Group();
+    box(pod, 7.2, 1.5, 2.4, 0, 0, 0, darkMetal, true);
+    for (let i = 0; i < 4; i++) navLight(pod, new THREE.Vector3(3.62, (i < 2 ? -0.35 : 0.35), (i % 2 ? -0.55 : 0.55)), new THREE.MeshBasicMaterial({ color: 0x111111 }), 0.3);
+    pod.position.set(-1.2, 3.6, 0); pod.rotation.z = 0.42;
+    g.add(pod); g.userData.muzzle = new THREE.Vector3(2.4, 6.2, 0);
+  } else if (kind === 'aa') {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.25, 16), darkMetal);
+    r.rotation.x = Math.PI / 2 - 0.3; r.position.set(-3.2, 4.6, 0); g.add(r);
+    g.userData.radar = r;
+    for (let i = 0; i < 2; i++) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 5.6, 10), darkMetal);
+      c.rotation.z = Math.PI / 2 - 0.9; c.position.set(0.6, 4.4, i ? 0.7 : -0.7); g.add(c);
+    }
+    g.userData.muzzle = new THREE.Vector3(2.4, 6.8, 0);
+  } else {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 9, 10), darkMetal);
+    bar.rotation.z = Math.PI / 2 - 0.5; bar.position.set(2.6, 5.2, 0); g.add(bar);
+    box(g, 4, 1.6, 2.6, -1.2, 3.4, 0, oliveMat, true);
+    g.userData.muzzle = new THREE.Vector3(6.4, 7.4, 0);
+  }
+  navLight(g, new THREE.Vector3(5.9, 1.8, 1.0), navWhite, 0.18);
+  navLight(g, new THREE.Vector3(-5.0, 1.8, 1.2), navRed, 0.16);
+  g.visible = false;
+  scene.add(g);
+  return g;
+}
+function makeHeli() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(1.4, 5, 4, 10), jetMat);
+  body.rotation.z = Math.PI / 2; g.add(body);
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.45, 8, 8), jetMat);
+  boom.rotation.z = Math.PI / 2; boom.position.set(-6.4, 0.5, 0); g.add(boom);
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), glassMat); canopy.position.set(2.4, 0.4, 0); g.add(canopy);
+  const rotor = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.05, 32), new THREE.MeshBasicMaterial({ color: 0x9aa3ad, transparent: true, opacity: 0.16, depthWrite: false }));
+  rotor.position.set(0, 2.1, 0); g.add(rotor);
+  g.userData.rotor = rotor;
+  navLight(g, new THREE.Vector3(0, -1.4, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.2, 0.1) }), 0.25);
+  g.visible = false;
+  scene.add(g);
+  return g;
+}
+
+/* =========================================================
+   Branches, units, enemies
+   ========================================================= */
+const S = (o) => Object.assign({ hits: 1, acc: 0.85, cd: 0, vs: { sea: 1, air: 1 } }, o);
+const BRANCHES = {
+  army: {
+    key: 'army', name: '陸軍', en: 'ARMY · COASTAL DEFENSE', strike: '岸置飛彈先制打擊',
+    desc: '機動飛彈與岸置砲兵依托港區分散部署，耐打、反艦火力強，對空需仰賴防空連。',
+    ready: '陸軍岸防部隊已進入陣地，隨時可以開火。',
+    units: [
+      { id: 'a1', name: '機動反艦飛彈車', model: 'missile', hp: 150, skills: [
+        S({ id: 'asm', name: '反艦飛彈', kind: 'missile', dmg: [52, 70], acc: 0.86, vs: { sea: 1, air: 0.35 }, desc: '對艦重創' }),
+        S({ id: 'salvo', name: '雙發齊射', kind: 'missile', hits: 2, dmg: [30, 40], acc: 0.8, cd: 2, vs: { sea: 1, air: 0.35 }, desc: '兩枚飛彈 · 冷卻 2' })] },
+      { id: 'a2', name: '防空飛彈連', model: 'aa', hp: 125, skills: [
+        S({ id: 'sam', name: '防空飛彈', kind: 'missile', dmg: [55, 72], acc: 0.9, vs: { sea: 0.4, air: 1 }, desc: '對空重創' }),
+        S({ id: 'umbrella', name: '區域防空傘', kind: 'buff', cd: 3, effect: 'shield', desc: '下次敵方攻擊傷害 −45% · 冷卻 3' })] },
+      { id: 'a3', name: '海岸砲兵營', model: 'gun', hp: 165, skills: [
+        S({ id: 'barrage', name: '砲擊壓制', kind: 'shell', hits: 5, dmg: [8, 12], acc: 0.74, vs: { sea: 1, air: 0.2 }, effect: 'suppress', desc: '五發砲彈，敵方攻擊 −20% 兩回合' }),
+        S({ id: 'rapid', name: '火力急襲', kind: 'shell', hits: 3, dmg: [14, 19], acc: 0.8, cd: 2, vs: { sea: 1, air: 0.2 }, desc: '集中急射 · 冷卻 2' })] }
+    ],
+    reactions: [
+      { id: 'intercept', name: '防空飛彈攔截', desc: '成功率 70%，成功則完全攔截', chance: 0.7, full: true, fail: 0, charges: 4 },
+      { id: 'relocate', name: '機動轉移陣地', desc: '成功率 55%，失敗仍減傷 30%', chance: 0.55, full: true, fail: 0.3, charges: 3 },
+      { id: 'smoke', name: '偽裝煙幕', desc: '必定減傷 50%', chance: 1, full: false, reduce: 0.5, charges: 3 }
+    ]
+  },
+  navy: {
+    key: 'navy', name: '海軍', en: 'NAVY · TASK GROUP', strike: '艦隊先制打擊',
+    desc: '飛彈巡防艦、快艇與反潛直升機組成特遣隊，攻防均衡，可用魚雷重創敵艦。',
+    ready: '海軍特遣艦隊已就位，雷達全開。',
+    units: [
+      { id: 'n1', name: '飛彈巡防艦', model: 'frigate', hp: 175, skills: [
+        S({ id: 'asm', name: '反艦飛彈', kind: 'missile', dmg: [54, 72], acc: 0.86, vs: { sea: 1, air: 0.4 }, desc: '對艦重創' }),
+        S({ id: 'sm', name: '艦載防空飛彈', kind: 'missile', dmg: [50, 66], acc: 0.88, cd: 1, vs: { sea: 0.35, air: 1 }, desc: '對空重創 · 冷卻 1' })] },
+      { id: 'n2', name: '飛彈快艇', model: 'boat', hp: 100, skills: [
+        S({ id: 'raid', name: '高速突襲', kind: 'missile', hits: 2, dmg: [28, 38], acc: 0.8, vs: { sea: 1, air: 0.3 }, desc: '兩枚飛彈' }),
+        S({ id: 'smoke', name: '煙幕掩護', kind: 'buff', cd: 3, effect: 'evade', desc: '全隊閃避提升兩回合 · 冷卻 3' })] },
+      { id: 'n3', name: '反潛直升機', model: 'heli', hp: 90, skills: [
+        S({ id: 'torp', name: '魚雷攻擊', kind: 'torpedo', dmg: [62, 84], acc: 0.76, cd: 2, vs: { sea: 1, air: 0 }, desc: '只能打艦艇 · 冷卻 2' }),
+        S({ id: 'mark', name: '偵測標定', kind: 'ew', effect: 'mark', desc: '敵方受到傷害 +25% 三回合' })] }
+    ],
+    reactions: [
+      { id: 'ciws', name: '近迫武器攔截', desc: '成功率 65%，成功則完全攔截', chance: 0.65, full: true, fail: 0, charges: 4 },
+      { id: 'chaff', name: '干擾絲誘餌', desc: '成功率 60%，失敗仍減傷 25%', chance: 0.6, full: true, fail: 0.25, charges: 3 },
+      { id: 'evade', name: '全速規避', desc: '必定減傷 40%', chance: 1, full: false, reduce: 0.4, charges: 4 }
+    ]
+  },
+  air: {
+    key: 'air', name: '空軍', en: 'AIR FORCE · INTERCEPT', strike: '空中先制打擊',
+    desc: '戰鬥機、電戰機與攔截機升空迎敵，對空最強、行動靈活，但機體較脆弱。',
+    ready: '空軍戰機已升空，雷達鎖定中。',
+    units: [
+      { id: 'f1', name: '戰鬥機中隊', model: 'jet', hp: 125, skills: [
+        S({ id: 'aam', name: '空對空飛彈', kind: 'missile', dmg: [56, 74], acc: 0.88, vs: { sea: 0.4, air: 1 }, desc: '對空重創' }),
+        S({ id: 'ashm', name: '空對艦飛彈', kind: 'missile', dmg: [52, 70], acc: 0.84, cd: 1, vs: { sea: 1, air: 0.3 }, desc: '對艦重創 · 冷卻 1' })] },
+      { id: 'f2', name: '電戰機', model: 'jet', hp: 100, skills: [
+        S({ id: 'jam', name: '電子干擾', kind: 'ew', effect: 'jam', desc: '敵方命中 −30% 三回合' }),
+        S({ id: 'arm', name: '反輻射飛彈', kind: 'missile', dmg: [38, 52], acc: 0.86, cd: 2, vs: { sea: 1, air: 0.8 }, effect: 'mark', desc: '命中後敵方受傷 +25% · 冷卻 2' })] },
+      { id: 'f3', name: '攔截機', model: 'jet', hp: 115, skills: [
+        S({ id: 'gun', name: '機砲掃射', kind: 'bullet', hits: 6, dmg: [6, 9], acc: 0.72, vs: { sea: 0.7, air: 1 }, desc: '六發連射' }),
+        S({ id: 'cover', name: '掩護攔截', kind: 'buff', cd: 2, effect: 'cover', desc: '下次應對成功率 +25% · 冷卻 2' })] }
+    ],
+    reactions: [
+      { id: 'flare', name: '熱焰彈', desc: '成功率 70%，成功則完全誘偏', chance: 0.7, full: true, fail: 0, charges: 4 },
+      { id: 'highg', name: '高 G 迴避', desc: '成功率 50%，失敗仍減傷 30%', chance: 0.5, full: true, fail: 0.3, charges: 4 },
+      { id: 'ecm', name: '電戰反制', desc: '必定減傷 50%', chance: 1, full: false, reduce: 0.5, charges: 3 }
+    ]
+  }
+};
+const A = (o) => Object.assign({ hits: 1, acc: 0.84, w: 1 }, o);
+const ENEMY_TYPES = {
+  frigate: { name: '共軍 護衛艦', en: 'HOSTILE FRIGATE', domain: 'sea', hp: 210, L: 118, eta: 68, attacks: [
+    A({ name: '反艦飛彈', kind: 'missile', dmg: [28, 38], w: 3 }), A({ name: '艦砲射擊', kind: 'shell', hits: 4, dmg: [6, 9], acc: 0.74, w: 2 }), A({ name: '電子干擾', kind: 'ew', w: 1 })] },
+  drones: { name: '共軍 無人機蜂群', en: 'DRONE SWARM', domain: 'air', hp: 125, eta: 52, attacks: [
+    A({ name: '自殺無人機群', kind: 'drone', hits: 3, dmg: [9, 13], acc: 0.8, w: 3 }), A({ name: '偵照標定', kind: 'spot', w: 1 })] },
+  destroyer: { name: '共軍 驅逐艦', en: 'HOSTILE DESTROYER', domain: 'sea', hp: 290, L: 156, eta: 78, attacks: [
+    A({ name: '反艦飛彈齊射', kind: 'missile', hits: 3, dmg: [14, 19], acc: 0.82, w: 3 }), A({ name: '長程艦砲', kind: 'shell', hits: 5, dmg: [6, 9], acc: 0.72, w: 2 }), A({ name: '防空壓制', kind: 'ew', w: 1 })] },
+  fighters: { name: '共軍 殲擊機編隊', en: 'FIGHTER FLIGHT', domain: 'air', hp: 170, eta: 44, attacks: [
+    A({ name: '空對地飛彈', kind: 'missile', hits: 2, dmg: [15, 21], w: 3 }), A({ name: '低空掃射', kind: 'bullet', hits: 5, dmg: [5, 8], acc: 0.7, w: 2 })] },
+  landing: { name: '共軍 兩棲登陸艦隊', en: 'AMPHIBIOUS GROUP', domain: 'sea', hp: 360, L: 182, eta: 92, attacks: [
+    A({ name: '兩棲突擊', kind: 'missile', dmg: [38, 50], acc: 0.8, w: 2 }), A({ name: '火箭彈覆蓋', kind: 'missile', dmg: [10, 15], acc: 0.85, all: true, w: 2 }), A({ name: '艦砲壓制', kind: 'shell', hits: 5, dmg: [6, 9], acc: 0.72, w: 1 })] }
+};
+const WAVES = [['frigate', 'drones'], ['destroyer', 'fighters'], ['landing', 'destroyer']];
+const WAVE_NAMES = ['第一波', '第二波', '第三波'];
+const ARENA_SEA = new THREE.Vector3(40, 0, 560);
+const ARENA_AIR = new THREE.Vector3(40, 150, 600);
+
+/* =========================================================
+   Game state
+   ========================================================= */
+const game = {
+  branch: null, allies: [], reactions: [], wave: -1, contacts: [], kills: 0, evac: 0, cityDmg: 0,
+  battles: 0, startTime: 0, alertTimer: 0, waveTimer: -1, over: false, nextId: 1, shotsHit: 0, shotsFired: 0
+};
+let battle = null;
+const ALLY_LAYOUT = {
+  navy: [new THREE.Vector3(-120, 0, 230), new THREE.Vector3(10, 0, 196), new THREE.Vector3(120, 26, 236)],
+  army: [new THREE.Vector3(-250, 4, -112), new THREE.Vector3(-190, 4, -108), new THREE.Vector3(-130, 4, -112)],
+  air: [new THREE.Vector3(-46, 96, 250), new THREE.Vector3(6, 104, 226), new THREE.Vector3(56, 92, 262)]
+};
+function buildAllies(key) {
+  const B = BRANCHES[key];
+  game.branch = key;
+  game.allies = B.units.map((u, i) => {
+    let model;
+    if (u.model === 'missile' || u.model === 'aa' || u.model === 'gun') model = makeTruck(u.model);
+    else if (u.model === 'frigate') model = makeWarship(112, false);
+    else if (u.model === 'boat') model = makeWarship(44, false);
+    else if (u.model === 'heli') model = makeHeli();
+    else model = makeFlight(i === 1 ? 2 : 3, false);
+    const pos = ALLY_LAYOUT[key][i].clone();
+    model.position.copy(pos);
+    if (key === 'army') model.rotation.y = -Math.PI / 2 + 0.25;
+    else model.rotation.y = -Math.PI / 2;
+    return { ...u, hp: u.hp, maxHp: u.hp, alive: true, status: {}, cds: {}, model, pos, idx: i };
+  });
+  game.reactions = B.reactions.map((r) => ({ ...r, left: r.charges }));
+}
+function allyAnchor(a) {
+  const p = a.pos.clone();
+  if (a.model.userData.muzzle) {
+    const m = a.model.userData.muzzle.clone().applyEuler(a.model.rotation);
+    p.add(m);
+  } else p.y += (game.branch === 'navy' ? 8 : 2);
+  return p;
+}
+function allyHitPoint(a) { return a.model.position.clone().add(new THREE.Vector3(rr(-3, 3), game.branch === 'army' ? 3 : (game.branch === 'navy' && a.model !== null ? 5 : 0), rr(-3, 3))); }
+
+function spawnContact(type, delay) {
+  const def = ENEMY_TYPES[type];
+  let model;
+  if (def.domain === 'sea') model = makeWarship(def.L, true);
+  else if (type === 'drones') model = makeDroneSwarm(IS_MOBILE ? 18 : 26);
+  else model = makeFlight(4, true);
+  const x0 = rr(-900, 900);
+  const air = def.domain === 'air';
+  const start = new THREE.Vector3(x0, air ? rr(200, 280) : 0, rr(1650, 2150));
+  const end = new THREE.Vector3(x0 * 0.35, air ? rr(150, 190) : 0, air ? 700 : 650);
+  model.position.copy(start);
+  model.rotation.y = Math.PI / 2;
+  model.visible = true;
+  const el = document.createElement('div');
+  el.className = 'mk';
+  el.innerHTML = '<div class="dia"></div><div class="lb"><b></b><span></span></div>';
+  $('markers').appendChild(el);
+  const c = {
+    id: game.nextId++, type, def, model, start, end, eta: def.eta + (delay || 0), etaMax: def.eta + (delay || 0),
+    alive: true, used: {}, tracked: false, ew: false, el, pos: model.position, hp: def.hp, phase: rr(0, 6)
+  };
+  el.addEventListener('click', (e) => { e.stopPropagation(); openStrat(c); });
+  el.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); openStrat(c); }, { passive: false });
+  game.contacts.push(c);
+  return c;
+}
+function startWave(i) {
+  game.wave = i;
+  game.waveTimer = -1;
+  WAVES[i].forEach((type, k) => spawnContact(type, k * 22));
+  showBanner(`${WAVE_NAMES[i]}共軍來襲`, `WAVE ${i + 1} · ${WAVES[i].length} CONTACTS`, false, 2.8);
+  audio.klaxon(4);
+  const lines = [
+    '偵測到第一波共軍，護衛艦與無人機群正接近港區。',
+    '第二波共軍來襲，驅逐艦與殲擊機編隊正在逼近。',
+    '最後一波，共軍兩棲登陸艦隊在驅逐艦掩護下全速接近，守住港口。'
+  ];
+  voice.say(lines[i], { who: '作戰中心 · OPS CENTER' });
+  updateObjective();
+}
+function aliveContacts() { return game.contacts.filter((c) => c.alive); }
+function updateObjective() {
+  const n = aliveContacts().length;
+  const obj = $('objective');
+  if (state !== 'play') return;
+  if (ctrl.mode === 'tactical') obj.textContent = n ? `點選紅色菱形目標下達戰略 · 剩餘 ${n} 個目標` : '本波目標已清除';
+  else obj.textContent = n ? `偵測到 ${n} 個共軍目標 · 切換「戰術高空偵查」下令` : '警戒中 · 等待下一波';
+}
+
+/* Markers */
+const _proj = new THREE.Vector3();
+function updateContacts(dt, t) {
+  const showMk = state === 'play' && ctrl.mode === 'tactical';
+  const W = window.innerWidth, H = window.innerHeight;
+  for (const c of game.contacts) {
+    if (!c.alive) { c.el.classList.remove('show'); continue; }
+    if (!(battle && battle.contact === c)) {
+      if (state === 'play') c.eta -= dt;
+      const k = 1 - clamp(c.eta / c.etaMax, 0, 1);
+      c.model.position.lerpVectors(c.start, c.end, k * k * 0.25 + k * 0.75);
+      if (c.def.domain === 'sea') {
+        c.model.position.y = Math.sin(t * 0.6 + c.phase) * 0.3;
+        c.model.rotation.x = Math.sin(t * 0.5 + c.phase) * 0.015;
+      } else {
+        c.model.position.y += Math.sin(t * 0.8 + c.phase) * 3;
+      }
+      animateFlightMembers(c.model, t);
+      if (state === 'play' && c.eta <= 0 && !battle && !game.over) { startBattle(c, 'forced'); }
+    }
+    if (!showMk || (battle && battle.contact === c)) { c.el.classList.remove('show'); continue; }
+    _proj.copy(c.model.position); _proj.y += c.def.domain === 'sea' ? 28 : 10;
+    _proj.project(camera);
+    let x = (_proj.x * 0.5 + 0.5) * W, y = (-_proj.y * 0.5 + 0.5) * H;
+    const behind = _proj.z > 1;
+    let edge = false;
+    if (behind) { x = W - x; y = H - 40; edge = true; }
+    if (x < 30 || x > W - 30 || y < 30 || y > H - 30) edge = true;
+    x = clamp(x, 30, W - 30); y = clamp(y, 30, H - 30);
+    c.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    c.el.classList.add('show');
+    c.el.classList.toggle('edge', edge);
+    c.el.classList.toggle('tracked', c.tracked);
+    const dist = c.model.position.distanceTo(camera.position) / 1000;
+    const eta = Math.max(0, Math.ceil(c.eta));
+    const lb = c.el.querySelector('.lb');
+    lb.firstChild.textContent = c.def.name;
+    lb.lastChild.textContent = `${dist.toFixed(1)} km · 接敵 ${Math.floor(eta / 60)}:${String(eta % 60).padStart(2, '0')}${c.tracked ? ' · 追蹤中' : ''}`;
+  }
+}
+function animateFlightMembers(root, t) {
+  const ms = root.userData.members;
+  if (!ms) return;
+  for (const m of ms) {
+    if (m.userData.o) {
+      const o = m.userData.o, ph = m.userData.ph;
+      m.position.set(o.x + Math.sin(t * 1.3 + ph) * 6, o.y + Math.sin(t * 2.1 + ph) * 2, o.z + Math.cos(t * 1.1 + ph) * 6);
+      m.rotation.y = Math.sin(t * 0.7 + ph) * 0.6;
+    } else {
+      m.position.y = Math.sin(t * 1.4 + m.position.z) * 1.2;
+      m.rotation.x = Math.sin(t * 0.9 + m.position.z) * 0.08;
+      if (m.userData.engine) m.userData.engine.scale.setScalar(3 + Math.sin(t * 40 + m.position.z) * 0.5);
+    }
+  }
+}
+
+/* Strategy panel */
+const stratEl = $('strat');
+let stratContact = null;
+const STRATS = [
+  { id: 'track', name: '持續追蹤監控', desc: '延後接敵 20 秒；交戰時我方命中 +10%', instant: false },
+  { id: 'jam', name: '電子干擾', desc: '延後接敵 12 秒；交戰前三回合敵方命中 −25%', instant: false },
+  { id: 'evac', name: '疏散周邊民眾', desc: '引導港區民眾進入避難所，疏散率 +20%', instant: false },
+  { id: 'strike', name: '先制打擊', desc: '立即接敵，我方先攻，首回合傷害 +30%', instant: true },
+  { id: 'flank', name: '誘敵包夾', desc: '立即接敵，敵方全程受傷 +35%，但敵方先行動', instant: true }
+];
+function openStrat(c) {
+  if (state !== 'play' || battle || !c.alive) return;
+  audio.click(); audio.ping();
+  stratContact = c;
+  $('stratKind').textContent = `CONTACT #${String(c.id).padStart(2, '0')} · ${c.def.en}`;
+  $('stratName').textContent = c.def.name;
+  const dist = (c.model.position.distanceTo(camera.position) / 1000).toFixed(1);
+  const eta = Math.max(0, Math.ceil(c.eta));
+  const domain = c.def.domain === 'air' ? '空中目標' : '水面目標';
+  $('stratInfo').innerHTML = `${domain} · 距離 ${dist} km · 預估接敵 ${eta} 秒<br>估計戰力 ${c.tracked ? c.def.hp : '???'} · 我軍：${BRANCHES[game.branch].name}`;
+  $('stratOpts').innerHTML = STRATS.map((s) => {
+    const used = !s.instant && c.used[s.id];
+    const name = s.id === 'strike' ? BRANCHES[game.branch].strike : s.name;
+    return `<button class="btn opt" data-s="${s.id}" ${used ? 'disabled' : ''}>${name}<span class="od">${used ? '已執行' : s.desc}</span></button>`;
+  }).join('');
+  stratEl.classList.add('show');
+}
+function closeStrat() { stratEl.classList.remove('show'); stratContact = null; }
+$('stratClose').addEventListener('click', closeStrat);
+$('stratOpts').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-s]');
+  if (!b || b.disabled || !stratContact) return;
+  const c = stratContact;
+  const id = b.dataset.s;
+  audio.click();
+  closeStrat();
+  if (id === 'track') {
+    c.used.track = true; c.tracked = true; c.eta += 20; c.etaMax += 20;
+    voice.say(`收到，持續追蹤${c.def.name}。`, { who: '偵查中心' });
+    ringAt(c.model.position.clone().setY(c.model.position.y + 10), 120, new THREE.Color(3, 2.2, 0.6));
+  } else if (id === 'jam') {
+    c.used.jam = true; c.ew = true; c.eta += 12; c.etaMax += 12;
+    voice.say('電子干擾開始，敵方火控受到壓制。', { who: '電戰中心' });
+    ringAt(c.model.position.clone().setY(c.model.position.y + 10), 160);
+    audio.staticBurst(0.6, 0.18);
+  } else if (id === 'evac') {
+    c.used.evac = true; game.evac = Math.min(100, game.evac + 20); game.alertTimer = 40;
+    voice.say('港區民眾疏散中，請依指示進入避難所。', { who: '民防指揮' });
+    audio.siren(5);
+  } else if (id === 'strike') startBattle(c, 'preempt');
+  else if (id === 'flank') startBattle(c, 'flank');
+});
+
+/* Banner */
+let bannerTimer = 0;
+function showBanner(title, sub, good, sec) {
+  $('bannerT').textContent = title;
+  $('bannerS').textContent = sub;
+  const b = $('banner');
+  b.classList.toggle('good', !!good);
+  b.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => b.classList.remove('show'), (sec || 2.4) * 1000);
+}
+
+/* Damage numbers */
+function popText(pos, text, cls) {
+  _proj.copy(pos).project(camera);
+  if (_proj.z > 1) return;
+  const el = document.createElement('div');
+  el.className = 'dmg' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = ((_proj.x * 0.5 + 0.5) * window.innerWidth + rr(-14, 14)) + 'px';
+  el.style.top = ((-_proj.y * 0.5 + 0.5) * window.innerHeight + rr(-10, 10)) + 'px';
+  $('dmgLayer').appendChild(el);
+  setTimeout(() => el.remove(), 1350);
+}
+const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
+
+/* =========================================================
+   Allies idle animation
+   ========================================================= */
+function updateAllies(dt, t) {
+  for (const a of game.allies) {
+    const m = a.model;
+    if (!a.alive) {
+      if (m.visible) {
+        m.position.y -= dt * (game.branch === 'air' ? 30 : 1.2);
+        m.rotation.z += dt * 0.15;
+        if (m.position.y < (game.branch === 'air' ? -20 : -14)) m.visible = false;
+      }
+      continue;
+    }
+    m.visible = true;
+    if (a.model.userData.rotor) a.model.userData.rotor.rotation.y += dt * 40;
+    if (a.model.userData.radar) a.model.userData.radar.rotation.y += dt * 1.5;
+    if (game.branch === 'navy') {
+      if (a.model.userData.rotor) {
+        m.position.set(a.pos.x + Math.sin(t * 0.4) * 4, a.pos.y + Math.sin(t * 1.1) * 0.8, a.pos.z);
+      } else {
+        m.position.y = a.pos.y + Math.sin(t * 0.7 + a.idx) * 0.35;
+        m.rotation.x = Math.sin(t * 0.55 + a.idx) * 0.02;
+      }
+    } else if (game.branch === 'air') {
+      if (state === 'battle') {
+        _tmpV.set(a.pos.x + Math.sin(t * 0.5 + a.idx) * 6, a.pos.y + Math.sin(t * 0.9 + a.idx * 2) * 3, a.pos.z);
+        m.position.lerp(_tmpV, 1 - Math.exp(-dt * 2));
+        m.rotation.set(0, -Math.PI / 2, Math.sin(t * 0.7 + a.idx) * 0.12);
+      } else {
+        const R = 120 + a.idx * 30, w = 0.12 + a.idx * 0.015;
+        const ang = t * w + a.idx * 2.1;
+        m.position.set(a.pos.x + Math.cos(ang) * R, a.pos.y + 20 + Math.sin(t * 0.5 + a.idx) * 4, a.pos.z + Math.sin(ang) * R);
+        m.rotation.set(0, -ang - Math.PI, 0.5);
+      }
+      animateFlightMembers(m, t);
+    }
+  }
+}
+
+/* =========================================================
+   Battle
+   ========================================================= */
+const battleEl = $('battle');
+const bLog = $('bLog'), bTurn = $('bTurn');
+const bAllies = $('bAllies'), bCmd = $('bCmd'), bCmdList = $('bCmdList'), bCmdUnit = $('bCmdUnit');
+const reactEl = $('react');
+let cmdResolve = null;
+let reactResolve = null;
+const camT = { pos: new THREE.Vector3(), look: new THREE.Vector3(), curLook: new THREE.Vector3(), blend: 0, back: false };
+
+function logB(text) { bLog.textContent = text; }
+function allyCenter() {
+  const c = new THREE.Vector3(); let n = 0;
+  for (const a of game.allies) { c.add(a.pos); n++; }
+  return c.multiplyScalar(1 / Math.max(1, n));
+}
+function computeBattleCam(target) {
+  const ac = allyCenter();
+  const D = target.clone().sub(ac);
+  const len = D.length();
+  const side = new THREE.Vector3().crossVectors(D, new THREE.Vector3(0, 1, 0)).normalize();
+  if (game.branch === 'army') side.multiplyScalar(-1);
+  camT.pos.copy(ac).addScaledVector(D, -0.2).addScaledVector(side, len * 0.42);
+  camT.pos.y = Math.max(ac.y, 4) + 40 + len * 0.08;
+  camT.look.copy(ac).lerp(target, 0.55);
+  camT.look.y = (ac.y + target.y) * 0.5 + 6;
+}
+function enemyPoint(c, spread) {
+  const p = c.model.position.clone();
+  if (c.def.domain === 'sea') { p.y += c.def.L * 0.06 + 2; p.z += rr(-1, 1) * c.def.L * 0.28 * (spread ? 1 : 0.4); }
+  else p.add(new THREE.Vector3(rr(-14, 14), rr(-4, 4), rr(-14, 14)));
+  return p;
+}
+function setBattleUI(show) {
+  battleEl.classList.toggle('show', show);
+  hud.classList.toggle('battleMode', show);
+  document.body.classList.toggle('inBattle', show);
+}
+function statusText(st) {
+  const out = [];
+  if (st.jam) out.push(`受干擾 ${st.jam}`);
+  if (st.mark) out.push(`已標定 ${st.mark}`);
+  if (st.suppress) out.push(`壓制 ${st.suppress}`);
+  if (st.vuln) out.push('被包夾');
+  if (st.spot) out.push('鎖定我方');
+  if (st.shield) out.push('防空傘');
+  if (st.evade) out.push(`煙幕 ${st.evade}`);
+  if (st.cover) out.push('掩護');
+  if (st.jammed) out.push(`雷達受擾 ${st.jammed}`);
+  if (st.guard) out.push('防禦中');
+  return out.join(' · ');
+}
+function renderAllies(activeIdx) {
+  bAllies.innerHTML = game.allies.map((a, i) => {
+    const pct = Math.max(0, a.hp / a.maxHp * 100);
+    const st = Object.assign({}, a.status, i === 0 ? battle.team : {});
+    return `<div class="unit${i === activeIdx ? ' active' : ''}${a.alive ? '' : ' dead'}">
+      <div class="un"><span>${a.name}</span><span>${a.alive ? Math.ceil(a.hp) + ' / ' + a.maxHp : '已失去戰力'}</span></div>
+      <div class="hpbar${pct < 35 ? ' low' : ''}"><i style="width:${pct}%"></i></div>
+      <div class="st">${statusText(st)}</div></div>`;
+  }).join('');
+}
+function renderEnemy() {
+  const e = battle.enemy;
+  $('bEnemyKind').textContent = `${battle.contact.def.en} · ${battle.contact.def.domain === 'air' ? 'AIR' : 'SURFACE'}`;
+  $('bEnemyName').textContent = battle.contact.def.name;
+  $('bEnemyHp').style.width = Math.max(0, e.hp / e.maxHp * 100) + '%';
+  $('bEnemyHpT').textContent = `${Math.max(0, Math.ceil(e.hp))} / ${e.maxHp}`;
+  $('bEnemyIntent').textContent = battle.intent ? `意圖：${battle.intent.name}` : '';
+  $('bEnemySt').textContent = statusText(e.status);
+}
+function chooseCommand(a) {
+  return new Promise((resolve) => {
+    bCmdUnit.textContent = a.name;
+    const dom = battle.contact.def.domain;
+    const html = a.skills.map((s, k) => {
+      const cd = a.cds[s.id] || 0;
+      const eff = s.vs[dom];
+      const tag = s.kind === 'buff' || s.kind === 'ew' ? '' : eff >= 1 ? ' · 效果佳' : eff <= 0 ? ' · 無效' : eff < 0.5 ? ' · 效果差' : '';
+      return `<button class="btn opt sk" data-k="${k}" ${cd > 0 || eff <= 0 ? 'disabled' : ''}>${s.name}<span class="od">${cd > 0 ? `冷卻中 ${cd} 回合` : s.desc + tag}</span></button>`;
+    }).join('') + '<button class="btn opt sk" data-k="def">防禦<span class="od">本回合此單位受到傷害 −50%</span></button>';
+    bCmdList.innerHTML = html;
+    bCmd.classList.remove('wait');
+    cmdResolve = resolve;
+  });
+}
+bCmdList.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-k]');
+  if (!b || b.disabled || !cmdResolve) return;
+  audio.click();
+  const r = cmdResolve; cmdResolve = null;
+  bCmd.classList.add('wait');
+  r(b.dataset.k);
+});
+
+function chooseReaction(atk, targets) {
+  return new Promise((resolve) => {
+    const B = BRANCHES[game.branch];
+    $('reactName').textContent = `${battle.contact.def.name} · ${atk.name}`;
+    $('reactTarget').textContent = `目標：${targets.map((x) => x.name).join('、')} · 依${B.name}戰術應對`;
+    const cover = battle.team.cover ? 0.25 : 0;
+    $('reactOpts').innerHTML = game.reactions.map((r, k) => {
+      const ch = Math.min(0.95, r.chance + (r.chance < 1 ? cover : 0));
+      const desc = r.chance < 1 ? r.desc.replace(/\d+%/, Math.round(ch * 100) + '%') : r.desc;
+      return `<button class="btn opt" data-r="${k}" ${r.left <= 0 ? 'disabled' : ''}>${r.name} <span style="float:right;font-family:var(--mono);font-size:10px;opacity:.7">剩 ${r.left}</span><span class="od">${desc}</span></button>`;
+    }).join('') + '<button class="btn opt" data-r="none">承受攻擊<span class="od">保留應對次數，承受全部傷害</span></button>';
+    reactEl.classList.add('show');
+    audio.klaxon(2);
+    nativeVibrate([0, 60, 50, 60]);
+    const T = 6;
+    let left = T;
+    const bar = $('reactBar'), sec = $('reactSec');
+    const tick = setInterval(() => {
+      left -= 0.1;
+      bar.style.transform = `scaleX(${Math.max(0, left / T)})`;
+      sec.textContent = Math.max(0, left).toFixed(1) + 's';
+      if (left <= 0) {
+        const k = game.reactions.findIndex((r) => r.left > 0);
+        finish(k >= 0 ? String(k) : 'none', true);
+      }
+    }, 100);
+    bar.style.transform = 'scaleX(1)';
+    function finish(v, auto) {
+      clearInterval(tick);
+      reactEl.classList.remove('show');
+      reactResolve = null;
+      if (auto && v !== 'none') logB('來不及下令，自動執行應對');
+      resolve(v);
+    }
+    reactResolve = finish;
+  });
+}
+$('reactOpts').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-r]');
+  if (!b || b.disabled || !reactResolve) return;
+  audio.click();
+  reactResolve(b.dataset.r, false);
+});
+
+function rollDmg(range) { return rr(range[0], range[1]); }
+function aliveAllies() { return game.allies.filter((a) => a.alive); }
+function pickWeighted(list) {
+  const tot = list.reduce((s, x) => s + x.w, 0);
+  let r = Math.random() * tot;
+  for (const x of list) { r -= x.w; if (r <= 0) return x; }
+  return list[0];
+}
+
+async function startBattle(c, mode) {
+  if (battle || game.over) return;
+  closeStrat();
+  state = 'battle';
+  game.battles++;
+  const def = c.def;
+  battle = {
+    contact: c, mode, round: 1, intent: null, over: false,
+    enemy: { hp: c.hp, maxHp: def.hp, status: {} },
+    team: {}, preempt: mode === 'preempt', accBonus: c.tracked ? 0.1 : 0
+  };
+  if (c.ew) battle.enemy.status.jam = 3;
+  if (mode === 'flank') battle.enemy.status.vuln = 99;
+  for (const a of game.allies) { a.status = {}; }
+  const arena = (def.domain === 'air' ? ARENA_AIR : ARENA_SEA).clone();
+  arena.x += clamp(c.model.position.x * 0.15, -120, 120);
+  battle.arena = arena;
+  computeBattleCam(arena);
+  camT.blend = 0; camT.back = false;
+  camT.curLook.copy(camera.position).add(new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(300));
+  setBattleUI(true);
+  renderAllies(-1); renderEnemy();
+  bCmd.classList.add('wait');
+  bCmdList.innerHTML = '';
+  bCmdUnit.textContent = '—';
+  const title = mode === 'forced' ? '敵軍突襲' : mode === 'preempt' ? '先制打擊' : mode === 'flank' ? '誘敵包夾' : '交戰開始';
+  showBanner(title, `ENGAGEMENT · ${def.en}`, mode === 'preempt', 2.2);
+  audio.klaxon(3);
+  audio.sting && audio.sting('hit');
+  voice.say(
+    mode === 'forced' ? `警告，${def.name}已進入攻擊範圍，對港區發動突襲！`
+      : mode === 'preempt' ? `${BRANCHES[game.branch].strike}，全部單位開火！`
+        : mode === 'flank' ? `誘敵成功，${def.name}已進入包夾範圍。`
+          : `與${def.name}接戰。`,
+    { who: '作戰中心 · OPS CENTER' });
+  logB(`與 ${def.name} 交戰`);
+  await wait(2.4);
+  if (mode === 'forced') {
+    logB(`${def.name} 搶先攻擊港區！`);
+    for (let i = 0; i < 2; i++) {
+      const tgt = new THREE.Vector3(rr(-300, 300), rr(8, 30), rr(-340, -300));
+      fire('missile', enemyPoint(c), tgt).then((p) => { explosion(p, 1.6); game.cityDmg = Math.min(100, game.cityDmg + 6); updateMission(); });
+      await wait(0.5);
+    }
+    await wait(2.2);
+  }
+  battleLoop().catch((err) => { console.error(err); });
+}
+function updateMission() {
+  $('mWave').textContent = Math.max(1, game.wave + 1);
+  $('mEnemy').textContent = aliveContacts().length;
+  $('mEvac').textContent = Math.round(game.evac) + '%';
+  $('mDmg').textContent = Math.round(game.cityDmg) + '%';
+}
+
+async function battleLoop() {
+  const c = battle.contact;
+  const enemyFirst = battle.mode === 'flank' || battle.mode === 'forced';
+  battle.intent = pickWeighted(c.def.attacks);
+  renderEnemy();
+  if (enemyFirst) {
+    bTurn.textContent = `ROUND ${battle.round} · 敵方行動`;
+    await enemyTurn();
+    if (checkEnd()) return finishBattle();
+  }
+  while (true) {
+    bTurn.textContent = `ROUND ${battle.round} · 我方行動`;
+    for (let i = 0; i < game.allies.length; i++) {
+      const a = game.allies[i];
+      if (!a.alive) continue;
+      renderAllies(i);
+      logB(`${a.name} 待命 · 請下達指令`);
+      const k = await chooseCommand(a);
+      renderAllies(i);
+      if (k === 'def') {
+        a.status.guard = 1;
+        logB(`${a.name} 進入防禦姿態`);
+        popText(a.model.position.clone().add(new THREE.Vector3(0, 12, 0)), '防禦', 'info');
+        await wait(0.7);
+      } else await allyAction(a, a.skills[+k]);
+      renderEnemy();
+      if (battle.enemy.hp <= 0) return finishBattle();
+    }
+    renderAllies(-1);
+    battle.preempt = false;
+    bTurn.textContent = `ROUND ${battle.round} · 敵方行動`;
+    await wait(0.6);
+    await enemyTurn();
+    if (checkEnd()) return finishBattle();
+    endRound();
+  }
+}
+function checkEnd() { return battle.enemy.hp <= 0 || aliveAllies().length === 0; }
+function endRound() {
+  battle.round++;
+  const dec = (o) => { for (const k in o) { if (k === 'vuln' || k === 'shield' || k === 'cover' || k === 'spot') continue; o[k]--; if (o[k] <= 0) delete o[k]; } };
+  dec(battle.enemy.status);
+  dec(battle.team);
+  for (const a of game.allies) {
+    delete a.status.guard;
+    for (const s in a.cds) { a.cds[s]--; if (a.cds[s] <= 0) delete a.cds[s]; }
+  }
+  battle.intent = pickWeighted(battle.contact.def.attacks);
+  renderEnemy();
+  renderAllies(-1);
+}
+
+async function allyAction(a, s) {
+  const c = battle.contact, E = battle.enemy;
+  const dom = c.def.domain;
+  if (s.cd) a.cds[s.id] = s.cd + 1;
+  if (s.kind === 'buff') {
+    if (s.effect === 'shield') { battle.team.shield = 1; logB('區域防空傘展開，下次敵方攻擊減傷'); }
+    if (s.effect === 'evade') { battle.team.evade = 2; logB('煙幕施放，全隊閃避提升'); for (const x of aliveAllies()) puff(x.model.position.clone().add(new THREE.Vector3(0, 4, 0)), { life: 6, s0: 10, s1: 40, color: 0xb4bcc4, alpha: 0.55, vy: 1, spread: 2 }); }
+    if (s.effect === 'cover') { battle.team.cover = 1; logB('攔截機進入掩護位置'); }
+    ringAt(a.model.position.clone().add(new THREE.Vector3(0, 6, 0)), 90, new THREE.Color(0.6, 2.4, 3.4));
+    audio.ping();
+    voice.say(s.name + '。', { who: a.name, flush: true });
+    await wait(1.0);
+    return;
+  }
+  if (s.kind === 'ew') {
+    ringAt(enemyPoint(c), 140, new THREE.Color(1.8, 1.0, 3.6));
+    audio.staticBurst(0.5, 0.16);
+    if (s.effect === 'jam') { E.status.jam = 3; logB(`${a.name}：${s.name}，敵方火控受擾`); popText(enemyPoint(c), '干擾', 'info'); }
+    if (s.effect === 'mark') { E.status.mark = 3; logB(`${a.name}：${s.name}，目標已鎖定`); popText(enemyPoint(c), '標定', 'info'); }
+    voice.say(s.name + '。', { who: a.name });
+    await wait(1.1);
+    return;
+  }
+  logB(`${a.name}：${s.name}`);
+  voice.say(s.kind === 'missile' ? `${s.name}，發射！` : s.kind === 'torpedo' ? '魚雷入水！' : `${s.name}！`, { who: a.name });
+  const from = allyAnchor(a);
+  if (s.kind === 'missile') { audio.launch(0, 0.8); puff(from, { life: 3, s0: 6, s1: 22, color: 0x9aa0a6, alpha: 0.6, vy: 2, spread: 2 }); flashAt(from, 16, 0.4); }
+  if (s.kind === 'shell') { flashAt(from, 22, 0.25, new THREE.Color(6, 3.6, 1.2)); audio.boom(0, 0.6, 'arty'); }
+  if (s.kind === 'bullet') audio.gun(0, s.hits, 0.6);
+  if (s.kind === 'torpedo') audio.whoosh();
+  const vsMult = s.vs[dom];
+  const shots = [];
+  for (let h = 0; h < s.hits; h++) {
+    const shotFrom = from.clone().add(new THREE.Vector3(rr(-1.5, 1.5), 0, rr(-1.5, 1.5)));
+    let acc = s.acc + battle.accBonus - (battle.team.jammed ? 0.12 : 0);
+    if (dom === 'air' && s.kind === 'shell') acc -= 0.1;
+    const hit = Math.random() < acc;
+    const tgt = hit ? enemyPoint(c, true) : enemyPoint(c, true).add(new THREE.Vector3(rr(-30, 30), dom === 'sea' ? -enemyPoint(c).y + 0.5 : rr(-20, 20), rr(-30, 30)));
+    game.shotsFired++;
+    shots.push(fire(s.kind, shotFrom, tgt).then((p) => {
+      if (!hit) { explosion(p, 0.6, { silent: h > 0 }); popText(p, 'MISS', 'info'); return; }
+      game.shotsHit++;
+      let d = rollDmg(s.dmg) * vsMult;
+      if (battle.preempt) d *= 1.3;
+      if (E.status.mark) d *= 1.25;
+      if (E.status.vuln) d *= 1.35;
+      const crit = Math.random() < 0.12;
+      if (crit) d *= 1.5;
+      d = Math.round(d);
+      E.hp -= d;
+      explosion(p, s.kind === 'missile' || s.kind === 'torpedo' ? 1.4 : 0.7, { silent: h > 1 });
+      popText(p, (crit ? '暴擊 ' : '') + d, crit ? 'crit' : '');
+      if (s.effect === 'suppress') E.status.suppress = 2;
+      if (s.effect === 'mark') E.status.mark = 3;
+      if (c.def.domain === 'sea' && E.hp < E.maxHp * 0.6 && !c.model.userData.burning) {
+        c.model.userData.burning = true;
+        addFire(c.model, new THREE.Vector3(rr(-0.2, 0.2) * c.def.L, c.def.L * 0.05 + 3, 0), c.def.L * 0.08);
+      }
+      renderEnemy();
+    }));
+    await wait(s.kind === 'bullet' ? 0.08 : s.kind === 'shell' ? 0.22 : 0.35);
+  }
+  await Promise.all(shots);
+  await wait(0.5);
+}
+
+async function enemyTurn() {
+  const c = battle.contact, E = battle.enemy;
+  const atk = battle.intent || pickWeighted(c.def.attacks);
+  battle.intent = null;
+  renderEnemy();
+  if (atk.kind === 'ew') {
+    logB(`${c.def.name}：${atk.name}`);
+    ringAt(allyCenter().add(new THREE.Vector3(0, 10, 0)), 200, new THREE.Color(3.6, 0.6, 0.6));
+    audio.staticBurst(0.8, 0.2);
+    battle.team.jammed = 2;
+    popText(allyCenter().add(new THREE.Vector3(0, 14, 0)), '我方命中下降', 'info');
+    voice.say('敵方電子干擾，我方雷達受擾。', { who: '作戰中心' });
+    await wait(1.4);
+    return;
+  }
+  if (atk.kind === 'spot') {
+    logB(`${c.def.name}：${atk.name}`);
+    E.status.spot = 1;
+    ringAt(allyCenter().add(new THREE.Vector3(0, 10, 0)), 160, new THREE.Color(3.6, 0.6, 0.6));
+    voice.say('敵方無人機正在標定我方位置。', { who: '作戰中心' });
+    await wait(1.2);
+    return;
+  }
+  const alive = aliveAllies();
+  const targets = atk.all ? alive : [pick(alive)];
+  logB(`警告：${c.def.name} 發動 ${atk.name}`);
+  voice.say(`敵方${atk.name}，來襲！`, { who: '作戰中心', rate: 1.1 });
+  const choice = await chooseReaction(atk, targets);
+  const B = BRANCHES[game.branch];
+  let rx = null;
+  if (choice !== 'none') { rx = game.reactions[+choice]; rx.left--; }
+  let outcome = 'none', reduce = 0;
+  if (rx) {
+    const ch = Math.min(0.95, rx.chance + (rx.chance < 1 && battle.team.cover ? 0.25 : 0));
+    if (rx.chance < 1) delete battle.team.cover;
+    if (Math.random() < ch) { outcome = rx.full ? 'blocked' : 'reduced'; reduce = rx.full ? 1 : rx.reduce; }
+    else { outcome = 'failed'; reduce = rx.fail || 0; }
+    logB(`${B.name}應對：${rx.name}`);
+    voice.say(rx.name + '！', { who: targets[0].name, rate: 1.1 });
+  }
+  let accMul = 1;
+  if (E.status.jam) accMul -= 0.3;
+  if (battle.team.evade) accMul -= 0.25;
+  if (E.status.spot) { accMul += 0.2; delete E.status.spot; }
+  let dmgMul = 1;
+  if (E.status.suppress) dmgMul *= 0.8;
+  if (battle.team.shield) { dmgMul *= 0.55; delete battle.team.shield; }
+  const from = enemyPoint(c);
+  if (atk.kind === 'missile' || atk.kind === 'drone') audio.launch(0, 0.7);
+  if (atk.kind === 'shell') { flashAt(from, 26, 0.25, new THREE.Color(6, 3.6, 1.2)); audio.boom(0.1, 0.5, 'arty'); }
+  if (atk.kind === 'bullet') audio.gun(0.2, atk.hits, 0.5);
+  if (atk.kind === 'missile' || atk.kind === 'bullet') audio.jet(0, 0.5);
+  const shots = [];
+  let total = 0;
+  for (const tg of targets) {
+    for (let h = 0; h < atk.hits; h++) {
+      const tp = allyHitPoint(tg);
+      const start = from.clone().add(new THREE.Vector3(rr(-4, 4), rr(0, 4), rr(-4, 4)));
+      const blocked = outcome === 'blocked';
+      const hit = !blocked && Math.random() < atk.acc * accMul;
+      const kind = atk.kind === 'drone' ? 'drone' : atk.kind;
+      if (blocked) {
+        shots.push(fire(kind, start, tp, { stopAt: rr(0.6, 0.8) }).then((p) => {
+          explosion(p, 0.9, { silent: h > 0 });
+          popText(p, '攔截', 'info');
+        }));
+        if (game.branch === 'air' || rx.id === 'intercept' || rx.id === 'ciws') {
+          const from2 = allyAnchor(tg);
+          if (rx.id === 'ciws') audio.gun(0.4, 8, 0.4);
+          else if (rx.id === 'flare') { for (let f = 0; f < 6; f++) flashAt(tg.model.position.clone().add(new THREE.Vector3(rr(-6, 6), rr(-8, 0), rr(-6, 6))), 6, 1.4, new THREE.Color(6, 4, 1.6)); }
+          else fire('interceptor', from2, from2.clone().lerp(start, 0.25).add(new THREE.Vector3(0, 30, 0)), { dur: 0.7 });
+        }
+      } else {
+        shots.push(fire(kind, start, hit ? tp : tp.clone().add(new THREE.Vector3(rr(-24, 24), 0, rr(-24, 24))).setY(game.branch === 'air' ? tp.y - rr(10, 30) : 0.5)).then((p) => {
+          explosion(p, hit ? (kind === 'missile' ? 1.3 : 0.7) : 0.6, { silent: h > 1 });
+          if (!hit) { popText(p, 'MISS', 'info'); return; }
+          let d = rollDmg(atk.dmg) * dmgMul * (1 - reduce);
+          if (tg.status.guard) d *= 0.5;
+          d = Math.round(d);
+          if (!tg.alive) return;
+          tg.hp -= d; total += d;
+          popText(p, '-' + d, 'ally');
+          if (tg.hp <= 0) {
+            tg.hp = 0; tg.alive = false;
+            explosion(tg.model.position.clone().add(new THREE.Vector3(0, 4, 0)), 2.2);
+            logB(`${tg.name} 失去戰力`);
+            voice.say(`${tg.name}被擊中，失去戰力！`, { who: '作戰中心' });
+          }
+          renderAllies(-1);
+        }));
+      }
+      await wait(atk.kind === 'bullet' ? 0.07 : 0.25);
+    }
+  }
+  if (rx && game.branch === 'navy' && rx.id === 'chaff') for (const tg of targets) puff(tg.model.position.clone().add(new THREE.Vector3(0, 20, 0)), { life: 4, s0: 8, s1: 30, color: 0xc0c8d0, alpha: 0.5, vy: 0.5, spread: 3 });
+  if (rx && rx.id === 'smoke') for (const tg of targets) puff(tg.model.position.clone().add(new THREE.Vector3(0, 4, 0)), { life: 6, s0: 10, s1: 40, color: 0xb4bcc4, alpha: 0.6, vy: 1, spread: 2 });
+  await Promise.all(shots);
+  if (outcome === 'blocked') { logB(`${rx.name} 成功，敵方攻擊無效`); voice.say(`${rx.name}成功！`, { who: '作戰中心' }); popText(allyCenter().add(new THREE.Vector3(0, 20, 0)), `${rx.name} 成功`, 'info'); }
+  else if (outcome === 'failed') logB(`${rx.name} 未完全成功 · 承受 ${total} 傷害`);
+  else if (outcome === 'reduced') logB(`${rx.name} 減傷 · 承受 ${total} 傷害`);
+  else logB(`承受 ${total} 傷害`);
+  if (total > 0) { $('shakeVeil').style.opacity = '1'; setTimeout(() => { $('shakeVeil').style.opacity = '0'; }, 350); nativeVibrate([0, 120]); }
+  await wait(1.0);
+}
+
+async function finishBattle() {
+  const c = battle.contact;
+  bCmd.classList.add('wait');
+  if (battle.enemy.hp <= 0) {
+    c.hp = 0; c.alive = false;
+    game.kills++;
+    logB(`${c.def.name} 已被擊毀`);
+    for (let i = 0; i < 4; i++) { explosion(enemyPoint(c, true), 2.4, { silent: i > 1 }); await wait(0.28); }
+    ringAt(c.model.position.clone(), 260, new THREE.Color(3.6, 1.6, 0.4));
+    showBanner('擊毀目標', `TARGET DESTROYED · ${c.def.en}`, true, 2.6);
+    voice.say(`${c.def.name}已被擊毀！做得好，指揮官。`, { who: '作戰中心 · OPS CENTER' });
+    audio.sting && audio.sting('calm');
+    c.sinking = 0;
+    for (const a of aliveAllies()) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.2);
+    await wait(2.6);
+    endBattle();
+    if (aliveContacts().length === 0) {
+      if (game.wave >= WAVES.length - 1) { setTimeout(() => endGame(true), 2500); return; }
+      game.waveTimer = 14;
+      for (const a of game.allies) if (!a.alive) { a.alive = true; a.hp = Math.round(a.maxHp * 0.35); a.model.position.copy(a.pos); a.model.rotation.z = 0; }
+      for (const r of game.reactions) r.left = Math.min(r.charges, r.left + 2);
+      showBanner(`${WAVE_NAMES[game.wave]}已擊退`, '補給完成 · 失去戰力的單位已修復', true, 3);
+      voice.say(`${WAVE_NAMES[game.wave]}已擊退。補給完成，準備迎接下一波。`, { who: '作戰中心' });
+    }
+  } else {
+    logB('我方部隊全數失去戰力');
+    showBanner('防線失守', 'ALL UNITS LOST', false, 3);
+    voice.say('我方部隊全數失去戰力，防線失守。', { who: '作戰中心' });
+    await wait(3);
+    endBattle();
+    endGame(false);
+  }
+}
+function endBattle() {
+  setBattleUI(false);
+  reactEl.classList.remove('show');
+  camT.back = true;
+  camT.blend = 1;
+  battle = null;
+  for (const c of aliveContacts()) if (c.eta < 8) c.eta = 8;
+  if (!game.over) state = 'play';
+  updateMission();
+  updateObjective();
+}
+function updateSinking(dt) {
+  for (const c of game.contacts) {
+    if (c.alive || c.sinking === undefined || !c.model.visible) continue;
+    c.sinking += dt;
+    if (c.def.domain === 'sea') {
+      c.model.position.y -= dt * 1.6;
+      c.model.rotation.z += dt * 0.03;
+      if (c.sinking > 16) { c.model.visible = false; clearFires(c.model); }
+    } else {
+      c.model.position.y -= dt * (20 + c.sinking * 30);
+      c.model.rotation.x += dt * 0.6;
+      if (c.model.position.y < -10) { c.model.visible = false; explosion(c.model.position.clone().setY(1), 1.4); }
+    }
+  }
+}
+function updateBattle(dt, t) {
+  if (!battle) return;
+  const c = battle.contact;
+  c.model.position.lerp(battle.arena, 1 - Math.exp(-dt * 0.6));
+  if (c.def.domain === 'sea') c.model.position.y = Math.sin(t * 0.6 + c.phase) * 0.3;
+  animateFlightMembers(c.model, t);
+}
+function updateBattleCam(dt, t) {
+  camT.blend = Math.min(1, camT.blend + dt * 0.7);
+  const e = easeInOutCubic(camT.blend);
+  camera.position.lerp(camT.pos, Math.min(1, e * dt * 3 + (camT.blend >= 1 ? dt * 2 : 0)));
+  camT.curLook.lerp(camT.look, Math.min(1, dt * 2.2));
+  camera.lookAt(camT.curLook);
+  if (shake > 0) {
+    camera.position.x += (Math.random() - 0.5) * shake * 1.6;
+    camera.position.y += (Math.random() - 0.5) * shake * 1.2;
+  }
+  const f = 50;
+  if (Math.abs(camera.fov - f) > 0.05) { camera.fov = damp(camera.fov, f, 2, dt); camera.updateProjectionMatrix(); }
+}
+function syncCtrlFromCamera() {
+  const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  ctrl.pos.copy(camera.position);
+  ctrl.vel.set(0, 0, 0);
+  ctrl.yaw = ctrl.tYaw = Math.atan2(-d.x, -d.z);
+  ctrl.pitch = ctrl.tPitch = Math.asin(clamp(d.y, -1, 1));
+  ctrl.fov = ctrl.tFov = camera.fov;
+  if (ctrl.mode === 'tactical') ctrl.tPitch = Math.min(ctrl.tPitch, -0.5);
+}
+
+/* =========================================================
+   End of game
+   ========================================================= */
+function endGame(won) {
+  if (game.over) return;
+  game.over = true;
+  state = 'end';
+  setBattleUI(false);
+  closeStrat();
+  for (const c of game.contacts) c.el.classList.remove('show');
+  const mins = (performance.now() / 1000 - game.startTime) / 60;
+  const accPct = game.shotsFired ? Math.round(game.shotsHit / game.shotsFired * 100) : 0;
+  $('endKicker').textContent = won ? 'MISSION COMPLETE · 任務完成' : 'MISSION FAILED · 任務失敗';
+  $('endTitle').textContent = won ? '港口守住了' : '防線失守';
+  $('endStats').innerHTML = `部隊 ${BRANCHES[game.branch].name} · 擊毀 ${game.kills} 個目標 · 交戰 ${game.battles} 次<br>命中率 ${accPct}% · 民眾疏散 ${Math.round(game.evac)}% · 城市受損 ${Math.round(game.cityDmg)}%<br>作戰時間 ${mins.toFixed(1)} 分鐘`;
+  $('endScreen').classList.add('show');
+  setPreset(won ? 'dawn' : 'raid');
+  voice.say(won ? '所有共軍目標已被擊退，港口守住了。感謝你，指揮官。' : '防線失守。指揮官，請重整部隊再戰。', { who: '作戰中心 · OPS CENTER' });
+  if (won) audio.sting && audio.sting('calm');
+}
 /* =========================================================
    Per-frame world update
    ========================================================= */
@@ -3158,7 +5063,11 @@ function updateWorld(dt, t) {
   sky.position.copy(camera.position);
   updateShips(dt, t);
   updateSearchlights(t);
-  updateEffects(dt, t, state === 'play', audio.enabled);
+  updateEffects(dt, t, state === 'play' || state === 'battle', audio.enabled);
+  const panic = state === 'battle' || presetKey === 'raid' || game.alertTimer > 0 || (state === 'intro' && intro.t > ALERT_AT);
+  updateTraffic(dt, panic);
+  updateCrowd(dt, t, panic);
+  if (game.alertTimer > 0) game.alertTimer -= dt;
   if (t - ledLast > 1 / 12) {
     ledLast = t;
     drawLED(t, ledMode);
@@ -3187,11 +5096,197 @@ document.addEventListener('visibilitychange', () => {
 glCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); }, false);
 glCanvas.addEventListener('webglcontextrestored', () => { location.reload(); }, false);
 
+
+/* =========================================================
+   Flow: boot → intro → dolly → select → play ⇄ battle → end
+   ========================================================= */
+let state = 'boot';
+const flashEl = $('flash');
+const letterbox = $('letterbox');
+const titleCard = $('titleCard');
+const selectEl = $('select');
+
+const INTRO_LINES = [
+  { at: 0.5, text: '這裡是海峽監控中心。中線以東，偵測到大量不明目標。', lang: 'zh-TW', who: '海峽監控中心 · STRAIT WATCH', rate: 0.95, pitch: 0.9 },
+  { at: 5.5, text: '插播快訊，共軍機艦大規模越過海峽中線，國軍全面進入備戰。', lang: 'zh-TW', who: 'ISLE24 新聞台', rate: 1.08 },
+  { at: 9.4, text: 'Breaking: shipping across the Taiwan Strait has halted. Chip stocks are in free fall.', lang: 'en-US', who: 'MERIDIAN NEWS', sub: '快訊：台灣海峽航運全面停擺，晶片股重挫。', rate: 1.05 },
+  { at: 13.0, text: '緊急速報です。南西諸島に警戒情報が出ています。', lang: 'ja-JP', who: 'JNX 速報', sub: '緊急速報：西南諸島已發布警戒資訊。', rate: 1.05 },
+  { at: 16.1, text: 'Emergency talks are underway in Geneva tonight.', lang: 'en-GB', who: 'CWS WORLD', sub: '日內瓦今晚召開緊急會談。', rate: 1.0 },
+  { at: 19.4, text: '國家級警報。防空警戒升級，請民眾立即就近避難。', lang: 'zh-TW', who: '國家級警報 · NATIONAL ALERT', rate: 0.95, pitch: 0.95 }
+];
+
+function startIntro() {
+  state = 'intro';
+  intro.active = true;
+  intro.t = 0;
+  intro.fired = {};
+  intro.transitioning = false;
+  dolly.active = false;
+  ledMode = 'news';
+  newsEl.classList.remove('hidden', 'out');
+  alertBox.classList.remove('show');
+  hud.classList.remove('show');
+  selectEl.classList.remove('show');
+  titleCard.classList.remove('show');
+  letterbox.classList.remove('on');
+  joyZone.classList.add('disabled');
+  joyZone.classList.remove('show');
+  joyReset();
+  look.touches.clear(); look.active = false; look.vYaw = 0; look.vPitch = 0;
+  closeStrat();
+  setIntroCamera();
+  audio.setAmbience(0.1, 0.4);
+  audio.heartbeat(0.2, 0.8);
+  audio.heartbeat(1.1, 0.7);
+  audio.heartbeat(2.0, 0.8);
+  audio.heartbeat(2.9, 0.7);
+  audio.ticks(3.6, 6, 0.25);
+}
+function fireOnce(key, fn) {
+  if (intro.fired[key]) return;
+  intro.fired[key] = true;
+  fn();
+}
+function showAlert() {
+  alertBox.classList.add('show');
+  $('alertTime').textContent = taipeiClock().hms + ' TPE';
+  ledMode = 'alert';
+  audio.alertTone();
+  audio.siren(4.2);
+  nativeVibrate([0, 300, 100, 300, 100, 600]);
+  flashEl.style.transition = 'none';
+  flashEl.style.opacity = '0.22';
+  requestAnimationFrame(() => {
+    flashEl.style.transition = 'opacity 0.5s ease';
+    flashEl.style.opacity = '0';
+  });
+}
+function beginTransition() {
+  if (intro.transitioning) return;
+  intro.transitioning = true;
+  newsEl.classList.add('out');
+  audio.whoosh();
+  audio.setAmbience(1.0, 1.4);
+  letterbox.classList.add('on');
+  dolly.active = true;
+  dolly.t = 0;
+  setTimeout(() => { if (intro.transitioning) titleCard.classList.add('show'); }, 900);
+  setTimeout(() => { audio.boom(0, 0.9, 'arty'); triggerArtillery(audio.enabled); }, 1800);
+  setTimeout(() => {
+    if (intro.transitioning) {
+      newsEl.classList.add('hidden');
+      intro.active = false;
+    }
+  }, 2400);
+  setTimeout(() => { if (state !== 'intro' || intro.transitioning) ledMode = 'news'; }, 4200);
+}
+function skipIntro() {
+  audio.stopSiren();
+  voice.stop();
+  if (!intro.fired.alert) {
+    intro.fired.alert = true;
+    ledMode = 'alert';
+  }
+  for (let i = 0; i < INTRO_LINES.length; i++) intro.fired['vo' + i] = true;
+  beginTransition();
+}
+function updateIntro(dt) {
+  intro.t += dt;
+  const t = intro.t;
+  if (!intro.transitioning) {
+    INTRO_LINES.forEach((l, i) => {
+      if (t >= l.at) fireOnce('vo' + i, () => voice.say(l.text, { lang: l.lang, who: l.who, sub: l.sub || null, rate: l.rate || 1, pitch: l.pitch || 1 }));
+    });
+  }
+  if (t >= 1.2 && t < COLD_END) fireOnce('cold', () => { audio.ping(); audio.staticBurst(0.2, 0.08); });
+  if (t >= 3.2) fireOnce('cold2', () => audio.ping());
+  SEGMENTS.forEach((s, i) => {
+    if (t >= s.start) fireOnce('seg' + i, () => { audio.sting(s.sting); audio.staticBurst(0.24, 0.22); });
+  });
+  if (t >= GRID_START) fireOnce('grid', () => { audio.sting('grid'); audio.staticBurst(0.3, 0.26); });
+  if (t >= ALERT_AT) fireOnce('alert', showAlert);
+  if (t >= TRANSITION_AT) fireOnce('transition', beginTransition);
+  if (intro.active) renderNews(t);
+}
+
+/* Called when the camera dolly reaches the harbor */
+function enterPlay() {
+  intro.transitioning = false;
+  intro.active = false;
+  newsEl.classList.add('hidden');
+  setTimeout(() => titleCard.classList.remove('show'), 600);
+  if (!game.branch) showSelect();
+  else startPlay();
+}
+
+/* =========================================================
+   Branch select
+   ========================================================= */
+const BRANCH_ICONS = {
+  army: '<svg viewBox="0 0 46 30" fill="none" stroke="#9fd4ff" stroke-width="1.4"><path d="M3 22 H33 V15 H24 V11 H12 V15 H3 Z"/><path d="M24 12 L43 4"/><circle cx="9" cy="25" r="3"/><circle cx="18" cy="25" r="3"/><circle cx="27" cy="25" r="3"/></svg>',
+  navy: '<svg viewBox="0 0 46 30" fill="none" stroke="#9fd4ff" stroke-width="1.4"><path d="M2 19 H44 L39 26 H7 Z"/><path d="M14 19 V13 H24 V8 H29 V13 H33 V19"/><path d="M27 8 V3"/><path d="M2 28 Q8 26 14 28 T26 28 T38 28 T46 28"/></svg>',
+  air: '<svg viewBox="0 0 46 30" fill="none" stroke="#9fd4ff" stroke-width="1.4"><path d="M23 2 L26 12 L43 19 V22 L26 19 L25 25 L30 28 H16 L21 25 L20 19 L3 22 V19 L20 12 Z"/></svg>'
+};
+function buildSelect() {
+  $('branchRow').innerHTML = ['army', 'navy', 'air'].map((k) => {
+    const B = BRANCHES[k];
+    return `<button class="branch" data-b="${k}">${BRANCH_ICONS[k]}
+      <div class="bn">${B.name}</div><div class="bs">${B.en}</div>
+      <div class="bd">${B.desc}</div>
+      <ul>${B.units.map((u) => `<li>${u.name}</li>`).join('')}</ul>
+      <div class="br">遭攻擊時應對：${B.reactions.map((r) => r.name).join(' / ')}</div>
+    </button>`;
+  }).join('');
+}
+buildSelect();
+function showSelect() {
+  state = 'select';
+  selectEl.classList.add('show');
+  voice.say('指揮官，請選擇你的部隊。', { who: '作戰中心 · OPS CENTER' });
+}
+$('branchRow').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-b]');
+  if (!b || state !== 'select') return;
+  const key = b.dataset.b;
+  audio.click();
+  for (const x of document.querySelectorAll('.branch')) x.classList.toggle('on', x === b);
+  setTimeout(() => {
+    selectEl.classList.remove('show');
+    buildAllies(key);
+    voice.say(`${BRANCHES[key].name}，收到。${BRANCHES[key].ready}`, { who: '作戰中心 · OPS CENTER' });
+    startPlay();
+  }, 450);
+});
+
+function startPlay() {
+  state = 'play';
+  letterbox.classList.remove('on');
+  hud.classList.add('show');
+  joyZone.classList.remove('disabled');
+  joyZone.classList.add('show');
+  hintEl.style.opacity = '1';
+  setTimeout(() => { hintEl.style.opacity = '0'; }, 7000);
+  fx.nextLightning = 2.5;
+  fx.nextArty = 3.5;
+  if (!game.startTime) game.startTime = performance.now() / 1000;
+  if (game.wave < 0) game.waveTimer = 6;
+  updateMission();
+  updateObjective();
+}
+
+/* =========================================================
+   Buttons
+   ========================================================= */
+$('replayBtn').addEventListener('click', () => { if (state === 'play') startIntro(); });
+$('skip').addEventListener('click', () => { if (state === 'intro' && !intro.transitioning) skipIntro(); });
+$('endRetry').addEventListener('click', () => { location.reload(); });
+
 /* =========================================================
    Main loop (frame-rate independent: runs at the display's refresh rate, 60/90/120/144/165 Hz)
    ========================================================= */
 const clock = new THREE.Clock();
 let fpsFrames = 0, fpsTime = 0;
+let objTimer = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
@@ -3199,9 +5294,25 @@ function frame() {
   if (state === 'intro') updateIntro(dt);
   if (dolly.active) updateDolly(dt);
   if (state === 'play') {
+    if (camT.back) { syncCtrlFromCamera(); camT.back = false; }
     updateControls(dt);
     updateHUD(dt);
+    if (game.waveTimer > 0) {
+      game.waveTimer -= dt;
+      if (game.waveTimer <= 0 && game.wave < WAVES.length - 1) startWave(game.wave + 1);
+    }
+    objTimer += dt;
+    if (objTimer > 0.5) { objTimer = 0; updateObjective(); updateMission(); }
+  } else if (state === 'battle') {
+    updateBattle(dt, t);
+    updateBattleCam(dt, t);
+  } else if (state === 'end' || state === 'select') {
+    camera.rotation.y += dt * 0.02;
   }
+  if (game.branch) updateAllies(dt, t);
+  updateContacts(dt, t);
+  updateSinking(dt);
+  updateCombatFx(dt, t);
   updateWorld(dt, t);
   applyLook(t);
   composer.render(dt);
@@ -3235,6 +5346,7 @@ enterBtn.addEventListener('click', () => {
   audio.init();
   audio.resume();
   audio.setMood(target);
+  voice.unlock && voice.unlock();
   $('boot').classList.add('hidden');
   setTimeout(() => { $('boot').style.display = 'none'; }, 700);
   startIntro();

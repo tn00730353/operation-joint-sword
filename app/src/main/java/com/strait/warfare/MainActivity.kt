@@ -3,15 +3,21 @@ package com.strait.warfare
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.ApplicationInfo
+import android.content.Context
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.view.Display
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -22,10 +28,14 @@ import android.widget.FrameLayout
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.util.Locale
 
 class MainActivity : Activity() {
 
     private var webView: WebView? = null
+    private var tts: TextToSpeech? = null
+    @Volatile private var ttsReady = false
+    private var utteranceSeq = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,7 +68,13 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.BLACK)
         }
 
+        tts = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            Log.i(TAG, "TextToSpeech ready=$ttsReady")
+        }
+
         val view = createWebView()
+        view.addJavascriptInterface(NativeBridge(), "AndroidNative")
         root.addView(view)
         setContentView(root)
         webView = view
@@ -206,7 +222,75 @@ class MainActivity : Activity() {
             view.destroy()
         }
         webView = null
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        ttsReady = false
         super.onDestroy()
+    }
+
+    /**
+     * 給網頁呼叫的原生介面：播報語音（系統 TextToSpeech）與震動。
+     * 網頁端以 window.AndroidNative 存取；沒有安裝對應語言時，網頁會改用字幕。
+     */
+    inner class NativeBridge {
+        @JavascriptInterface
+        fun isReady(): Boolean = ttsReady
+
+        @JavascriptInterface
+        fun hasLanguage(tag: String): Boolean {
+            val engine = tts ?: return false
+            if (!ttsReady) return false
+            return try {
+                engine.isLanguageAvailable(Locale.forLanguageTag(tag)) >= TextToSpeech.LANG_AVAILABLE
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun speak(text: String, lang: String, rate: Float, pitch: Float, flush: Boolean) {
+            val engine = tts ?: return
+            if (!ttsReady) return
+            runOnUiThread {
+                try {
+                    engine.language = Locale.forLanguageTag(lang)
+                    engine.setSpeechRate(rate)
+                    engine.setPitch(pitch)
+                    utteranceSeq += 1
+                    val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                    engine.speak(text, mode, null, "u$utteranceSeq")
+                } catch (e: Exception) {
+                    Log.w(TAG, "TTS speak failed", e)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun stop() {
+            runOnUiThread { tts?.stop() }
+        }
+
+        @JavascriptInterface
+        fun vibrate(pattern: String) {
+            val timings = pattern.split(",")
+                .mapNotNull { it.trim().toLongOrNull() }
+                .map { it.coerceIn(0L, 2000L) }
+            if (timings.isEmpty()) return
+            val wave = if (timings.first() == 0L) timings else listOf(0L) + timings
+            try {
+                val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+                } else {
+                    @Suppress("DEPRECATION")
+                    getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                }
+                if (vibrator == null || !vibrator.hasVibrator()) return
+                vibrator.vibrate(VibrationEffect.createWaveform(wave.toLongArray(), -1))
+            } catch (e: Exception) {
+                Log.w(TAG, "vibrate failed", e)
+            }
+        }
     }
 
     companion object {
