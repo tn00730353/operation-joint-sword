@@ -3220,67 +3220,60 @@ sndBtn.addEventListener('click', () => {
 });
 
 /* =========================================================
-   Voice: native Android TTS bridge → Web Speech → subtitles only
+   Voice: pre-recorded broadcast clips (assets/voice/<id>.mp3) + subtitles.
+   A clip that is missing simply stays silent; the subtitle always shows.
    ========================================================= */
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+const VOICE_BASE = 'voice/';
 class Voice {
   constructor() {
-    this.native = window.AndroidNative || null;
-    this.web = ('speechSynthesis' in window) ? window.speechSynthesis : null;
     this.el = $('subs');
     this.timer = 0;
-    this.langCache = {};
     this.enabled = true;
-  }
-  nativeReady() {
-    if (!this.native) return false;
-    try { return !!this.native.isReady(); } catch (e) { return false; }
-  }
-  hasLang(lang) {
-    if (this.nativeReady()) {
-      if (!(lang in this.langCache)) {
-        try { this.langCache[lang] = !!this.native.hasLanguage(lang); } catch (e) { this.langCache[lang] = false; }
-      }
-      return this.langCache[lang];
-    }
-    if (this.web) {
-      const vs = this.web.getVoices();
-      if (!vs.length) return true;
-      const pre = lang.toLowerCase().slice(0, 2);
-      return vs.some((v) => v.lang.replace('_', '-').toLowerCase().startsWith(pre));
-    }
-    return false;
+    this.cur = null;
+    this.cache = {};
   }
   estimate(text, lang, rate) {
     const cjk = /^(zh|ja)/.test(lang);
     return (cjk ? text.length * 0.23 : text.length * 0.068) / (rate || 1) + 0.6;
   }
+  clip(id) {
+    let a = this.cache[id];
+    if (!a) {
+      a = new Audio();
+      a.preload = 'auto';
+      a.dataset.ok = '1';
+      a.addEventListener('error', () => { a.dataset.ok = '0'; });
+      a.src = VOICE_BASE + id + '.mp3';
+      this.cache[id] = a;
+    }
+    return a;
+  }
+  preload(ids) { for (const id of ids) this.clip(id); }
   say(text, opts) {
-    const o = Object.assign({ lang: 'zh-TW', rate: 1.0, pitch: 1.0, flush: true, who: '', sub: null }, opts || {});
+    const o = Object.assign({ lang: 'zh-TW', flush: true, who: '', sub: null, id: null, volume: 1 }, opts || {});
     const sub = o.sub === null ? text : o.sub;
-    if (sub) this.showSub(o.who, sub, Math.max(1.8, this.estimate(text, o.lang, o.rate)));
-    if (!this.enabled || !audio.enabled) return;
-    if (this.nativeReady() && this.hasLang(o.lang)) {
-      try { this.native.speak(text, o.lang, o.rate, o.pitch, o.flush); } catch (e) { /* bridge unavailable */ }
-      return;
+    let dur = Math.max(1.8, this.estimate(text, o.lang, 1));
+    if (o.id && this.enabled && audio.enabled) {
+      const a = this.clip(o.id);
+      if (a.dataset.ok !== '0') {
+        if (o.flush && this.cur && this.cur !== a) { try { this.cur.pause(); } catch (e) { /* ignore */ } }
+        try {
+          a.currentTime = 0;
+          a.volume = clamp(o.volume, 0, 1);
+          const pr = a.play();
+          if (pr && pr.catch) pr.catch(() => { /* clip unavailable */ });
+          this.cur = a;
+          if (isFinite(a.duration) && a.duration > 0) dur = Math.max(dur * 0.6, a.duration + 0.5);
+        } catch (e) { /* clip unavailable */ }
+      }
     }
-    if (this.web && this.hasLang(o.lang)) {
-      try {
-        if (o.flush) this.web.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = o.lang; u.rate = o.rate; u.pitch = o.pitch; u.volume = 1;
-        const vs = this.web.getVoices();
-        const v = vs.find((x) => x.lang.replace('_', '-') === o.lang) || vs.find((x) => x.lang.toLowerCase().startsWith(o.lang.slice(0, 2).toLowerCase()));
-        if (v) u.voice = v;
-        this.web.speak(u);
-      } catch (e) { /* speech unavailable */ }
-    }
+    if (sub) this.showSub(o.who, sub, dur);
   }
   stop() {
-    if (this.nativeReady()) { try { this.native.stop(); } catch (e) { /* ignore */ } }
-    if (this.web) { try { this.web.cancel(); } catch (e) { /* ignore */ } }
+    if (this.cur) { try { this.cur.pause(); } catch (e) { /* ignore */ } }
     this.hideSub();
   }
   showSub(who, text, dur) {
@@ -3292,7 +3285,6 @@ class Voice {
   hideSub() { this.el.classList.remove('show'); }
 }
 const voice = new Voice();
-if (voice.web) { try { voice.web.getVoices(); voice.web.onvoiceschanged = () => { voice.langCache = {}; }; } catch (e) { /* ignore */ } }
 
 function nativeVibrate(pattern) {
   if (window.AndroidNative && window.AndroidNative.vibrate) {
@@ -4221,7 +4213,7 @@ function startWave(i) {
     '第二波共軍來襲，驅逐艦與殲擊機編隊正在逼近。',
     '最後一波，共軍兩棲登陸艦隊在驅逐艦掩護下全速接近，守住港口。'
   ];
-  voice.say(lines[i], { who: '作戰中心 · OPS CENTER' });
+  voice.say(lines[i], { who: '作戰中心 · OPS CENTER', id: 'wave' + (i + 1) });
   updateObjective();
 }
 function aliveContacts() { return game.contacts.filter((c) => c.alive); }
@@ -4327,16 +4319,16 @@ $('stratOpts').addEventListener('click', (e) => {
   closeStrat();
   if (id === 'track') {
     c.used.track = true; c.tracked = true; c.eta += 20; c.etaMax += 20;
-    voice.say(`收到，持續追蹤${c.def.name}。`, { who: '偵查中心' });
+    voice.say(`收到，持續追蹤${c.def.name}。`, { who: '偵查中心', id: 'strat_track' });
     ringAt(c.model.position.clone().setY(c.model.position.y + 10), 120, new THREE.Color(3, 2.2, 0.6));
   } else if (id === 'jam') {
     c.used.jam = true; c.ew = true; c.eta += 12; c.etaMax += 12;
-    voice.say('電子干擾開始，敵方火控受到壓制。', { who: '電戰中心' });
+    voice.say('電子干擾開始，敵方火控受到壓制。', { who: '電戰中心', id: 'strat_jam' });
     ringAt(c.model.position.clone().setY(c.model.position.y + 10), 160);
     audio.staticBurst(0.6, 0.18);
   } else if (id === 'evac') {
     c.used.evac = true; game.evac = Math.min(100, game.evac + 20); game.alertTimer = 40;
-    voice.say('港區民眾疏散中，請依指示進入避難所。', { who: '民防指揮' });
+    voice.say('港區民眾疏散中，請依指示進入避難所。', { who: '民防指揮', id: 'strat_evac' });
     audio.siren(5);
   } else if (id === 'strike') startBattle(c, 'preempt');
   else if (id === 'flank') startBattle(c, 'flank');
@@ -4591,7 +4583,7 @@ async function startBattle(c, mode) {
       : mode === 'preempt' ? `${BRANCHES[game.branch].strike}，全部單位開火！`
         : mode === 'flank' ? `誘敵成功，${def.name}已進入包夾範圍。`
           : `與${def.name}接戰。`,
-    { who: '作戰中心 · OPS CENTER' });
+    { who: '作戰中心 · OPS CENTER', id: 'battle_' + (mode === 'forced' || mode === 'preempt' || mode === 'flank' ? mode : 'engage') });
   logB(`與 ${def.name} 交戰`);
   await wait(2.4);
   if (mode === 'forced') {
@@ -4674,7 +4666,7 @@ async function allyAction(a, s) {
     if (s.effect === 'cover') { battle.team.cover = 1; logB('攔截機進入掩護位置'); }
     ringAt(a.model.position.clone().add(new THREE.Vector3(0, 6, 0)), 90, new THREE.Color(0.6, 2.4, 3.4));
     audio.ping();
-    voice.say(s.name + '。', { who: a.name, flush: true });
+    voice.say(s.name + '。', { who: a.name, flush: true, id: 'act_' + s.effect });
     await wait(1.0);
     return;
   }
@@ -4683,12 +4675,12 @@ async function allyAction(a, s) {
     audio.staticBurst(0.5, 0.16);
     if (s.effect === 'jam') { E.status.jam = 3; logB(`${a.name}：${s.name}，敵方火控受擾`); popText(enemyPoint(c), '干擾', 'info'); }
     if (s.effect === 'mark') { E.status.mark = 3; logB(`${a.name}：${s.name}，目標已鎖定`); popText(enemyPoint(c), '標定', 'info'); }
-    voice.say(s.name + '。', { who: a.name });
+    voice.say(s.name + '。', { who: a.name, id: 'act_' + s.effect });
     await wait(1.1);
     return;
   }
   logB(`${a.name}：${s.name}`);
-  voice.say(s.kind === 'missile' ? `${s.name}，發射！` : s.kind === 'torpedo' ? '魚雷入水！' : `${s.name}！`, { who: a.name });
+  voice.say(s.kind === 'missile' ? `${s.name}，發射！` : s.kind === 'torpedo' ? '魚雷入水！' : `${s.name}！`, { who: a.name, id: s.kind === 'missile' ? 'fire_missile' : s.kind === 'torpedo' ? 'fire_torpedo' : 'fire_guns' });
   const from = allyAnchor(a);
   if (s.kind === 'missile') { audio.launch(0, 0.8); puff(from, { life: 3, s0: 6, s1: 22, color: 0x9aa0a6, alpha: 0.6, vy: 2, spread: 2 }); flashAt(from, 16, 0.4); }
   if (s.kind === 'shell') { flashAt(from, 22, 0.25, new THREE.Color(6, 3.6, 1.2)); audio.boom(0, 0.6, 'arty'); }
@@ -4741,7 +4733,7 @@ async function enemyTurn() {
     audio.staticBurst(0.8, 0.2);
     battle.team.jammed = 2;
     popText(allyCenter().add(new THREE.Vector3(0, 14, 0)), '我方命中下降', 'info');
-    voice.say('敵方電子干擾，我方雷達受擾。', { who: '作戰中心' });
+    voice.say('敵方電子干擾，我方雷達受擾。', { who: '作戰中心', id: 'enemy_ew' });
     await wait(1.4);
     return;
   }
@@ -4749,14 +4741,14 @@ async function enemyTurn() {
     logB(`${c.def.name}：${atk.name}`);
     E.status.spot = 1;
     ringAt(allyCenter().add(new THREE.Vector3(0, 10, 0)), 160, new THREE.Color(3.6, 0.6, 0.6));
-    voice.say('敵方無人機正在標定我方位置。', { who: '作戰中心' });
+    voice.say('敵方無人機正在標定我方位置。', { who: '作戰中心', id: 'enemy_spot' });
     await wait(1.2);
     return;
   }
   const alive = aliveAllies();
   const targets = atk.all ? alive : [pick(alive)];
   logB(`警告：${c.def.name} 發動 ${atk.name}`);
-  voice.say(`敵方${atk.name}，來襲！`, { who: '作戰中心', rate: 1.1 });
+  voice.say(`敵方${atk.name}，來襲！`, { who: '作戰中心', id: 'incoming' });
   const choice = await chooseReaction(atk, targets);
   const B = BRANCHES[game.branch];
   let rx = null;
@@ -4768,7 +4760,7 @@ async function enemyTurn() {
     if (Math.random() < ch) { outcome = rx.full ? 'blocked' : 'reduced'; reduce = rx.full ? 1 : rx.reduce; }
     else { outcome = 'failed'; reduce = rx.fail || 0; }
     logB(`${B.name}應對：${rx.name}`);
-    voice.say(rx.name + '！', { who: targets[0].name, rate: 1.1 });
+    voice.say(rx.name + '！', { who: targets[0].name, id: 'react_' + rx.id });
   }
   let accMul = 1;
   if (E.status.jam) accMul -= 0.3;
@@ -4816,7 +4808,7 @@ async function enemyTurn() {
             tg.hp = 0; tg.alive = false;
             explosion(tg.model.position.clone().add(new THREE.Vector3(0, 4, 0)), 2.2);
             logB(`${tg.name} 失去戰力`);
-            voice.say(`${tg.name}被擊中，失去戰力！`, { who: '作戰中心' });
+            voice.say(`${tg.name}被擊中，失去戰力！`, { who: '作戰中心', id: 'unit_lost' });
           }
           renderAllies(-1);
         }));
@@ -4827,7 +4819,7 @@ async function enemyTurn() {
   if (rx && game.branch === 'navy' && rx.id === 'chaff') for (const tg of targets) puff(tg.model.position.clone().add(new THREE.Vector3(0, 20, 0)), { life: 4, s0: 8, s1: 30, color: 0xc0c8d0, alpha: 0.5, vy: 0.5, spread: 3 });
   if (rx && rx.id === 'smoke') for (const tg of targets) puff(tg.model.position.clone().add(new THREE.Vector3(0, 4, 0)), { life: 6, s0: 10, s1: 40, color: 0xb4bcc4, alpha: 0.6, vy: 1, spread: 2 });
   await Promise.all(shots);
-  if (outcome === 'blocked') { logB(`${rx.name} 成功，敵方攻擊無效`); voice.say(`${rx.name}成功！`, { who: '作戰中心' }); popText(allyCenter().add(new THREE.Vector3(0, 20, 0)), `${rx.name} 成功`, 'info'); }
+  if (outcome === 'blocked') { logB(`${rx.name} 成功，敵方攻擊無效`); voice.say(`${rx.name}成功！`, { who: '作戰中心', id: 'react_ok' }); popText(allyCenter().add(new THREE.Vector3(0, 20, 0)), `${rx.name} 成功`, 'info'); }
   else if (outcome === 'failed') logB(`${rx.name} 未完全成功 · 承受 ${total} 傷害`);
   else if (outcome === 'reduced') logB(`${rx.name} 減傷 · 承受 ${total} 傷害`);
   else logB(`承受 ${total} 傷害`);
@@ -4845,7 +4837,7 @@ async function finishBattle() {
     for (let i = 0; i < 4; i++) { explosion(enemyPoint(c, true), 2.4, { silent: i > 1 }); await wait(0.28); }
     ringAt(c.model.position.clone(), 260, new THREE.Color(3.6, 1.6, 0.4));
     showBanner('擊毀目標', `TARGET DESTROYED · ${c.def.en}`, true, 2.6);
-    voice.say(`${c.def.name}已被擊毀！做得好，指揮官。`, { who: '作戰中心 · OPS CENTER' });
+    voice.say(`${c.def.name}已被擊毀！做得好，指揮官。`, { who: '作戰中心 · OPS CENTER', id: 'kill' });
     audio.sting && audio.sting('calm');
     c.sinking = 0;
     for (const a of aliveAllies()) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.2);
@@ -4857,12 +4849,12 @@ async function finishBattle() {
       for (const a of game.allies) if (!a.alive) { a.alive = true; a.hp = Math.round(a.maxHp * 0.35); a.model.position.copy(a.pos); a.model.rotation.z = 0; }
       for (const r of game.reactions) r.left = Math.min(r.charges, r.left + 2);
       showBanner(`${WAVE_NAMES[game.wave]}已擊退`, '補給完成 · 失去戰力的單位已修復', true, 3);
-      voice.say(`${WAVE_NAMES[game.wave]}已擊退。補給完成，準備迎接下一波。`, { who: '作戰中心' });
+      voice.say(`${WAVE_NAMES[game.wave]}已擊退。補給完成，準備迎接下一波。`, { who: '作戰中心', id: 'wave_clear' });
     }
   } else {
     logB('我方部隊全數失去戰力');
     showBanner('防線失守', 'ALL UNITS LOST', false, 3);
-    voice.say('我方部隊全數失去戰力，防線失守。', { who: '作戰中心' });
+    voice.say('我方部隊全數失去戰力，防線失守。', { who: '作戰中心', id: 'all_lost' });
     await wait(3);
     endBattle();
     endGame(false);
@@ -4941,7 +4933,7 @@ function endGame(won) {
   $('endStats').innerHTML = `部隊 ${BRANCHES[game.branch].name} · 擊毀 ${game.kills} 個目標 · 交戰 ${game.battles} 次<br>命中率 ${accPct}% · 民眾疏散 ${Math.round(game.evac)}% · 城市受損 ${Math.round(game.cityDmg)}%<br>作戰時間 ${mins.toFixed(1)} 分鐘`;
   $('endScreen').classList.add('show');
   setPreset(won ? 'dawn' : 'raid');
-  voice.say(won ? '所有共軍目標已被擊退，港口守住了。感謝你，指揮官。' : '防線失守。指揮官，請重整部隊再戰。', { who: '作戰中心 · OPS CENTER' });
+  voice.say(won ? '所有共軍目標已被擊退，港口守住了。感謝你，指揮官。' : '防線失守。指揮官，請重整部隊再戰。', { who: '作戰中心 · OPS CENTER', id: won ? 'end_win' : 'end_lose' });
   if (won) audio.sting && audio.sting('calm');
 }
 /* =========================================================
@@ -5107,12 +5099,12 @@ const titleCard = $('titleCard');
 const selectEl = $('select');
 
 const INTRO_LINES = [
-  { at: 0.5, text: '這裡是海峽監控中心。中線以東，偵測到大量不明目標。', lang: 'zh-TW', who: '海峽監控中心 · STRAIT WATCH', rate: 0.95, pitch: 0.9 },
-  { at: 5.5, text: '插播快訊，共軍機艦大規模越過海峽中線，國軍全面進入備戰。', lang: 'zh-TW', who: 'ISLE24 新聞台', rate: 1.08 },
-  { at: 9.4, text: 'Breaking: shipping across the Taiwan Strait has halted. Chip stocks are in free fall.', lang: 'en-US', who: 'MERIDIAN NEWS', sub: '快訊：台灣海峽航運全面停擺，晶片股重挫。', rate: 1.05 },
-  { at: 13.0, text: '緊急速報です。南西諸島に警戒情報が出ています。', lang: 'ja-JP', who: 'JNX 速報', sub: '緊急速報：西南諸島已發布警戒資訊。', rate: 1.05 },
-  { at: 16.1, text: 'Emergency talks are underway in Geneva tonight.', lang: 'en-GB', who: 'CWS WORLD', sub: '日內瓦今晚召開緊急會談。', rate: 1.0 },
-  { at: 19.4, text: '國家級警報。防空警戒升級，請民眾立即就近避難。', lang: 'zh-TW', who: '國家級警報 · NATIONAL ALERT', rate: 0.95, pitch: 0.95 }
+  { id: 'intro_watch', at: 0.5, text: '這裡是海峽監控中心。中線以東，偵測到大量不明目標。', lang: 'zh-TW', who: '海峽監控中心 · STRAIT WATCH', rate: 0.95, pitch: 0.9 },
+  { id: 'intro_tw', at: 5.5, text: '插播快訊，共軍機艦大規模越過海峽中線，國軍全面進入備戰。', lang: 'zh-TW', who: 'ISLE24 新聞台', rate: 1.08 },
+  { id: 'intro_us', at: 9.4, text: 'Breaking: shipping across the Taiwan Strait has halted. Chip stocks are in free fall.', lang: 'en-US', who: 'MERIDIAN NEWS', sub: '快訊：台灣海峽航運全面停擺，晶片股重挫。', rate: 1.05 },
+  { id: 'intro_jp', at: 13.0, text: '緊急速報です。南西諸島に警戒情報が出ています。', lang: 'ja-JP', who: 'JNX 速報', sub: '緊急速報：西南諸島已發布警戒資訊。', rate: 1.05 },
+  { id: 'intro_eu', at: 16.1, text: 'Emergency talks are underway in Geneva tonight.', lang: 'en-GB', who: 'CWS WORLD', sub: '日內瓦今晚召開緊急會談。', rate: 1.0 },
+  { id: 'intro_alert', at: 19.4, text: '國家級警報。防空警戒升級，請民眾立即就近避難。', lang: 'zh-TW', who: '國家級警報 · NATIONAL ALERT', rate: 0.95, pitch: 0.95 }
 ];
 
 function startIntro() {
@@ -5195,7 +5187,7 @@ function updateIntro(dt) {
   const t = intro.t;
   if (!intro.transitioning) {
     INTRO_LINES.forEach((l, i) => {
-      if (t >= l.at) fireOnce('vo' + i, () => voice.say(l.text, { lang: l.lang, who: l.who, sub: l.sub || null, rate: l.rate || 1, pitch: l.pitch || 1 }));
+      if (t >= l.at) fireOnce('vo' + i, () => voice.say(l.text, { lang: l.lang, who: l.who, sub: l.sub || null, id: l.id }));
     });
   }
   if (t >= 1.2 && t < COLD_END) fireOnce('cold', () => { audio.ping(); audio.staticBurst(0.2, 0.08); });
@@ -5242,7 +5234,7 @@ buildSelect();
 function showSelect() {
   state = 'select';
   selectEl.classList.add('show');
-  voice.say('指揮官，請選擇你的部隊。', { who: '作戰中心 · OPS CENTER' });
+  voice.say('指揮官，請選擇你的部隊。', { who: '作戰中心 · OPS CENTER', id: 'select' });
 }
 $('branchRow').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-b]');
@@ -5253,7 +5245,7 @@ $('branchRow').addEventListener('click', (e) => {
   setTimeout(() => {
     selectEl.classList.remove('show');
     buildAllies(key);
-    voice.say(`${BRANCHES[key].name}，收到。${BRANCHES[key].ready}`, { who: '作戰中心 · OPS CENTER' });
+    voice.say(`${BRANCHES[key].name}，收到。${BRANCHES[key].ready}`, { who: '作戰中心 · OPS CENTER', id: 'brief_' + key });
     startPlay();
   }, 450);
 });
@@ -5346,7 +5338,7 @@ enterBtn.addEventListener('click', () => {
   audio.init();
   audio.resume();
   audio.setMood(target);
-  voice.unlock && voice.unlock();
+  voice.preload(['intro_watch', 'intro_tw', 'intro_us', 'intro_jp', 'intro_eu', 'intro_alert', 'select']);
   $('boot').classList.add('hidden');
   setTimeout(() => { $('boot').style.display = 'none'; }, 700);
   startIntro();

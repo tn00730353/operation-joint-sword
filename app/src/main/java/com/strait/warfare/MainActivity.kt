@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.view.Display
 import android.view.View
@@ -28,14 +27,10 @@ import android.widget.FrameLayout
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import java.util.Locale
 
 class MainActivity : Activity() {
 
     private var webView: WebView? = null
-    private var tts: TextToSpeech? = null
-    @Volatile private var ttsReady = false
-    private var utteranceSeq = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,11 +61,6 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             setBackgroundColor(Color.BLACK)
-        }
-
-        tts = TextToSpeech(this) { status ->
-            ttsReady = status == TextToSpeech.SUCCESS
-            Log.i(TAG, "TextToSpeech ready=$ttsReady")
         }
 
         val view = createWebView()
@@ -222,55 +212,13 @@ class MainActivity : Activity() {
             view.destroy()
         }
         webView = null
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
-        ttsReady = false
         super.onDestroy()
     }
 
     /**
-     * 給網頁呼叫的原生介面：播報語音（系統 TextToSpeech）與震動。
-     * 網頁端以 window.AndroidNative 存取；沒有安裝對應語言時，網頁會改用字幕。
+     * 給網頁呼叫的原生介面：震動回饋。網頁端以 window.AndroidNative 存取。
      */
     inner class NativeBridge {
-        @JavascriptInterface
-        fun isReady(): Boolean = ttsReady
-
-        @JavascriptInterface
-        fun hasLanguage(tag: String): Boolean {
-            val engine = tts ?: return false
-            if (!ttsReady) return false
-            return try {
-                engine.isLanguageAvailable(Locale.forLanguageTag(tag)) >= TextToSpeech.LANG_AVAILABLE
-            } catch (e: Exception) {
-                false
-            }
-        }
-
-        @JavascriptInterface
-        fun speak(text: String, lang: String, rate: Float, pitch: Float, flush: Boolean) {
-            val engine = tts ?: return
-            if (!ttsReady) return
-            runOnUiThread {
-                try {
-                    engine.language = Locale.forLanguageTag(lang)
-                    engine.setSpeechRate(rate)
-                    engine.setPitch(pitch)
-                    utteranceSeq += 1
-                    val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-                    engine.speak(text, mode, null, "u$utteranceSeq")
-                } catch (e: Exception) {
-                    Log.w(TAG, "TTS speak failed", e)
-                }
-            }
-        }
-
-        @JavascriptInterface
-        fun stop() {
-            runOnUiThread { tts?.stop() }
-        }
-
         @JavascriptInterface
         fun vibrate(pattern: String) {
             val timings = pattern.split(",")
