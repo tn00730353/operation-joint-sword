@@ -1,0 +1,100 @@
+name: Record game voices (BreezyVoice, Taiwan Mandarin)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths: [ "ci/voice_lines.py", "ci/voice_gen.py", ".github/workflows/voice.yml" ]
+
+permissions:
+  contents: write
+
+jobs:
+  lines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: List the lines
+        run: |
+          git fetch -q origin osm-preview || true
+          git show FETCH_HEAD:preview/services.json > /tmp/services.json 2>/dev/null || echo '{"services":[]}' > /tmp/services.json
+          python3 ci/voice_lines.py godot /tmp/services.json lines.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lines
+          path: lines.json
+
+  record:
+    needs: lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lines
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install BreezyVoice (CPU)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg sox libsox-dev > /dev/null
+          git clone --depth 1 --recursive https://github.com/mtkresearch/BreezyVoice.git ~/bv
+          cd ~/bv
+          grep -v -E "onnxruntime-gpu|deepspeed|extra-index-url|modelscope|gradio|fastapi" requirements.txt > req.txt
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.3.1 torchaudio==2.3.1
+          pip install -q -r req.txt onnxruntime==1.16.3 transformers
+          pip list 2>/dev/null | grep -i -E "torch|onnx|cosy|g2pw|whisper" || true
+      - name: Record
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          cd ~/bv
+          python3 $GITHUB_WORKSPACE/ci/voice_gen.py $GITHUB_WORKSPACE/lines.json ${{ matrix.shard }} 6 $GITHUB_WORKSPACE/voice 2>&1 | grep -v -E "^Content to be|^Speaker prompt|Generated voice saved|^Elapsed|^Generated audio" | tail -200
+          find $GITHUB_WORKSPACE/voice -name "*.ogg" | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-${{ matrix.shard }}
+          path: voice
+
+  publish:
+    needs: record
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: Put the clips together
+        run: |
+          mkdir -p out/voice
+          for d in art/voice-*; do cp -r $d/. out/voice/ 2>/dev/null || true; done
+          python3 - <<'PY'
+          import json, os
+          items = json.load(open("art/lines/lines.json", encoding="utf-8"))
+          idx = {"tw": [], "ann": []}
+          missing = 0
+          for o in items:
+              if os.path.exists(os.path.join("out/voice", o["set"], o["file"] + ".ogg")):
+                  idx[o["set"]].append(o["key"])
+              else:
+                  missing += 1
+          json.dump(idx, open("out/voice/index.json", "w", encoding="utf-8"), ensure_ascii=False)
+          print("clips", {k: len(v) for k, v in idx.items()}, "missing", missing)
+          PY
+          du -sh out/voice
+          # a few samples to listen to
+          mkdir -p out/samples && ls out/voice/ann | head -3 | xargs -I{} cp out/voice/ann/{} out/samples/ || true
+          ls out/voice/tw | head -3 | xargs -I{} cp out/voice/tw/{} out/samples/ || true
+          tar -C out -czf voice.tgz voice
+          mkdir -p /tmp/pub && mv voice.tgz /tmp/pub/ && cp -r out/samples /tmp/pub/
+          cd /tmp/pub
+          git init -q -b voice-data
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "voices ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" voice-data
