@@ -52,7 +52,7 @@ jobs:
           pip install -q --no-build-isolation openai-whisper==20231117
           pip install -q -r req.txt onnxruntime==1.16.3 transformers
           # new runner kernels refuse onnxruntime's executable-stack flag; clear it
-          pip install -q "patchelf>=0.18"
+          pip install -q "patchelf>=0.18" "ruamel.yaml<0.18"
           for f in $(python3 -c "import site,glob;print(' '.join(glob.glob(site.getsitepackages()[0]+'/onnxruntime/capi/*.so')))"); do patchelf --clear-execstack "$f"; done
           python3 -c "import onnxruntime; print('ort', onnxruntime.__version__)"
           pip list 2>/dev/null | grep -i -E "torch|onnx|cosy|g2pw|whisper" || true
