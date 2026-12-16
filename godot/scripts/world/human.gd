@@ -1,7 +1,8 @@
 class_name Human
 extends Node3D
-## A jointed human figure with a walk and run cycle. Faces -Z.
-## Stand-in until the Rocketbox scanned characters are imported.
+## A person. Uses a scanned Rocketbox character (res://assets/people) with motion-captured
+## walk, run, idle, sitting, phone and umbrella clips when those are in the build,
+## and falls back to a simple jointed figure otherwise. Faces -Z, feet at the origin.
 
 static var _caps := {}
 static var _spheres := {}
@@ -19,6 +20,13 @@ var speed := 0.0
 var phase := 0.0
 var crouch := 0.0
 var sit := 0.0
+## which scanned person to use (-1 = any), and "f" or "m" to pick from one group
+var look_id := -1
+var sex := ""
+var phone := false
+var real: Node3D
+var _tree: AnimationTree
+var _ref_speed := {}
 
 var pelvis: Node3D
 var spine: Node3D
@@ -69,6 +77,11 @@ func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 	return n
 
 func build() -> void:
+	if People.available() and _build_real():
+		return
+	_build_blocky()
+
+func _build_blocky() -> void:
 	scale = Vector3.ONE * body_scale
 	var leg := 0.44
 	pelvis = _pivot(self, Vector3(0, leg * 2.0 + 0.06, 0))
@@ -132,6 +145,9 @@ func build() -> void:
 		u.add_child(canopy)
 
 func animate(delta: float) -> void:
+	if real:
+		_animate_real(delta)
+		return
 	var s := clampf(speed / 1.4, 0.0, 1.0)
 	var run := clampf((speed - 2.2) / 2.5, 0.0, 1.0)
 	phase += delta * (speed * 1.85 + 0.0001) / body_scale
@@ -171,3 +187,97 @@ func animate(delta: float) -> void:
 		if not umbrella:
 			sh_r.rotation.x = lerpf(sh_r.rotation.x, -0.35, k)
 			el_r.rotation.x = lerpf(el_r.rotation.x, -1.0, k)
+
+# ---------------------------------------------------------------- scanned people
+
+func _build_real() -> bool:
+	var pick := People.pick(look_id, sex)
+	if pick == "":
+		return false
+	var scn: PackedScene = People.scene(pick)
+	if scn == null:
+		return false
+	real = scn.instantiate()
+	add_child(real)
+	var meta: Dictionary = People.meta(pick)
+	# the scan is life size; body_scale only nudges it
+	var s := clampf(body_scale, 0.95, 1.05)
+	real.scale = Vector3.ONE * s
+	real.rotation.y = People.facing_fix(real)
+	People.prepare_materials(real)
+	var ap: AnimationPlayer = real.find_child("AnimationPlayer", true, false)
+	if ap == null:
+		return true
+	People.prepare_clips(ap)
+	var clips: Dictionary = meta.get("clips", {})
+	for k in ["walk", "walk_fast", "run"]:
+		_ref_speed[k] = float((clips.get(k, {}) as Dictionary).get("speed", 1.2)) * s
+	_tree = AnimationTree.new()
+	real.add_child(_tree)
+	_tree.root_node = _tree.get_path_to(real)
+	_tree.anim_player = _tree.get_path_to(ap)
+	_tree.tree_root = People.blend_tree(ap, _ref_speed, phone, umbrella)
+	_tree.active = true
+	if umbrella:
+		_tree.set("parameters/umb/blend_amount", 1.0)
+		_add_umbrella()
+	return true
+
+func _add_umbrella() -> void:
+	var sk: Skeleton3D = real.find_child("Skeleton3D", true, false)
+	if sk == null or sk.find_bone("Bip01 R Hand") < 0:
+		return
+	var at := BoneAttachment3D.new()
+	at.bone_name = "Bip01 R Hand"
+	sk.add_child(at)
+	var u := Node3D.new()
+	at.add_child(u)
+	var pole := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.008
+	pm.bottom_radius = 0.008
+	pm.height = 0.92
+	pm.radial_segments = 6
+	pole.mesh = pm
+	pole.material_override = U.mat(Color(0.12, 0.12, 0.12), 0.35, 0.6)
+	pole.position = Vector3(0, 0.40, 0)
+	u.add_child(pole)
+	# eight flat panels rising to the tip, the usual folding street umbrella
+	var canopy := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.02
+	cm.bottom_radius = 0.48
+	cm.height = 0.2
+	cm.radial_segments = 8
+	cm.rings = 1
+	cm.cap_top = false
+	cm.cap_bottom = false
+	canopy.mesh = cm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = umbrella_color
+	mat.roughness = 0.3
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	canopy.material_override = mat
+	canopy.position = Vector3(0, 0.80, 0)
+	u.add_child(canopy)
+	set_meta("umbrella_node", u)
+
+func _animate_real(_delta: float) -> void:
+	if _tree == null:
+		return
+	_tree.set("parameters/loco/blend_position", speed)
+	# play the clip a little faster or slower so the feet keep up with the body
+	var ts := 1.0
+	var w: float = _ref_speed.get("walk", 1.2)
+	var r: float = _ref_speed.get("run", 3.2)
+	if speed > 0.05:
+		if speed < w:
+			ts = clampf(speed / w, 0.6, 1.0)
+		elif speed > r:
+			ts = clampf(speed / r, 1.0, 1.5)
+	_tree.set("parameters/speed/scale", ts)
+	_tree.set("parameters/sit/blend_amount", sit)
+	_tree.set("parameters/crouch/blend_amount", crouch * (1.0 - sit))
+	if has_meta("umbrella_node"):
+		var u: Node3D = get_meta("umbrella_node")
+		u.global_basis = Basis(Vector3.UP, global_rotation.y)

@@ -13,3 +13,6 @@ build/
 godot/data/tw/
 ci/__pycache__/
 godot/assets/voice/
+godot/assets/people/
+godot/assets/vehicles/
+godot/_t/

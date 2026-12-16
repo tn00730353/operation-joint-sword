@@ -56,6 +56,7 @@ func _ready() -> void:
 	add_child(weather)
 	traffic = Traffic.new()
 	traffic.target = player
+	traffic.weather = weather
 	add_child(traffic)
 	crowd = Crowd.new()
 	crowd.target = player

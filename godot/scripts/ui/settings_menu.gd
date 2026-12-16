@@ -210,6 +210,7 @@ func _show(i: int) -> void:
 			_toggle("vibration", "震動回饋")
 			_toggle("subtitles", "字幕")
 			_note("版本 4.0.0　街道資料來源：OpenStreetMap 貢獻者（ODbL）")
+			_note("人物模型與動作：Microsoft Rocketbox（MIT）　台灣口音配音模型：MediaTek Research BreezyVoice（Apache-2.0）")
 
 func _mark_preset() -> void:
 	var cur := int(Settings.get_v("preset"))

@@ -27,6 +27,8 @@ var sky_mat: ProceduralSkyMaterial
 var auto_day := 1.0   # what the game wants when the time setting follows the war
 var day := 1.0        # 0 night .. 0.5 dusk .. 1 overcast day
 var fog_scale := 1.0  # the war view looks kilometres out to sea, so it thins the fog
+var _last_cp := Vector3.ZERO
+var under := 0.0      # 1 while the camera is down in a station: no sky light, no street haze
 
 func _ready() -> void:
 	world_env = WorldEnvironment.new()
@@ -250,6 +252,17 @@ func _process(dt: float) -> void:
 	var want: float = auto_day if tod == 0 else [1.0, 1.0, 0.5, 0.0][tod]
 	day = move_toward(day, want, dt * 0.12)
 	var bright := float(Settings.get_v("brightness"))
+	var under_to := 1.0 if real and cp.y < -2.5 else 0.0
+	# a jump of the camera (a teleport, a cut) takes the light with it at once
+	under = under_to if cp.distance_to(_last_cp) > 6.0 else move_toward(under, under_to, dt * 3.0)
+	_last_cp = cp
+	# the sea plane follows the camera a little below street level, so down in a station it would
+	# cut through the ceiling: hide it, and the rain, while underground
+	var down := real and cp.y < -2.5
+	sea.visible = not down
+	far_sea.visible = not down
+	rain.visible = not down
+	splash.visible = not down
 	var d := day
 	var dusk := 1.0 - absf(d - 0.5) * 2.0
 	var top := Color(0.03, 0.035, 0.05).lerp(Color(0.3, 0.35, 0.42), d)
@@ -258,14 +271,19 @@ func _process(dt: float) -> void:
 	sky_mat.sky_horizon_color = hor
 	sky_mat.ground_horizon_color = hor * 0.9
 	sky_mat.ground_bottom_color = top * 0.5
-	env.ambient_light_energy = (0.7 + d * 0.3 + flick * 3.5 + war_glow * 0.4) * bright
-	moon.light_energy = (0.2 + d * 0.55 + flick * 2.6) * bright
+	env.ambient_light_energy = (0.7 + d * 0.3 + flick * 3.5 + war_glow * 0.4) * bright * lerpf(1.0, 0.3, under)
+	moon.light_energy = (0.2 + d * 0.55 + flick * 2.6) * bright * (1.0 - under)
+	# moonlight casts its shadows straight through the street into a station: switch it off below
+	moon.visible = under < 0.98
 	moon.light_color = Color(0.55, 0.62, 0.8).lerp(Color(0.9, 0.9, 0.9), d).lerp(Color(1.0, 0.7, 0.5), dusk * 0.5)
 	moon.rotation_degrees.x = lerpf(-38.0, -52.0, d) if dusk < 0.6 else -14.0
-	env.tonemap_exposure = lerpf(1.15, 0.92, d) * bright
+	env.tonemap_exposure = lerpf(lerpf(1.15, 0.92, d), 1.05, under) * bright
 	var fogc := Color(0.14, 0.145, 0.165).lerp(Color(0.46, 0.49, 0.52), d).lerp(Color(0.6, 0.42, 0.32), dusk * 0.4)
 	env.fog_light_color = fogc.lerp(Color(0.5, 0.55, 0.7), flick * 0.6).lerp(Color(0.45, 0.22, 0.1), war_glow * 0.4)
-	env.fog_density = 0.0038 * float(Settings.get_v("fog")) * lerpf(1.0, 0.35, d) * fog_scale
+	env.fog_density = 0.0038 * float(Settings.get_v("fog")) * lerpf(1.0, 0.35, d) * fog_scale * lerpf(1.0, 0.12, under)
+	env.fog_height_density = lerpf(0.02, 0.0, under)
+	if under > 0.5:
+		env.fog_light_color = Color(0.09, 0.085, 0.08)
 	# pool of real lights placed on the street lamps nearest the camera
 	_light_t -= dt
 	if _light_t <= 0.0 and (city or TWWorld.active()):

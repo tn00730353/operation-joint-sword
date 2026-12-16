@@ -32,10 +32,26 @@ func _ready() -> void:
 		[40, _s_train_inside, "05_車廂內"],
 		[20, _s_route_strip, "05b_車廂路線圖"],
 		[90, _s_real_street, "05c_真實街道"],
+		[50, _s_people_close, "05c2_路人特寫"],
+		[30, _s_player_close, "05c3_主角特寫"],
+		[40, _s_car_close, "05c4_車輛特寫"],
+		[30, _s_scooter_close, "05c5_機車特寫"],
 		[40, _s_real_aerial, "05d_真實街區空拍"],
 		[30, _s_real_map, "05e_真實地圖"],
 		[60, _s_real_platform, "05f_真實車站月台"],
+		[40, _s_under_exit, "05f2_車站出口"],
+		[30, _s_under_stairs, "05f3_出口樓梯"],
+		[30, _s_under_hall, "05f4_車站大廳"],
+		[30, _s_under_gates, "05f5_閘門"],
+		[30, _s_under_psd, "05f6_月台門"],
 		[40, _s_real_ride, "05g_搭乘列車"],
+		[60, _s_probe_formosa, "05z_美麗島探查"],
+		[50, _s_formosa_dome, "05z1_光之穹頂"],
+		[30, _s_formosa_ring, "05z2_圓形大廳"],
+		[40, _s_formosa_exit, "05z3_美麗島出口"],
+		[30, _s_formosa_well, "05z4_長電扶梯"],
+		[40, _s_formosa_red, "05z5_紅線月台"],
+		[30, _s_formosa_orange, "05z6_橘線大廳"],
 		[40, _s_real_skip, "05h_快轉到下一站"],
 		[20, _s_settings_bright, "06_亮度設定"],
 		[20, _s_branch, "07_選擇軍種"],
@@ -118,6 +134,85 @@ func _s_real_street() -> void:
 	var p: Player = main.get("player")
 	print("[autotest] real spawn ", p.global_position, " place=", (main.get("hud") as HUD).place_label.text)
 
+func _s_people_close() -> void:
+	var c: Crowd = main.get("crowd")
+	var p: Player = main.get("player")
+	var best: Human = null
+	var bd := 1e9
+	for h in c.people:
+		if h.visible and h.real:
+			var d := h.global_position.distance_to(p.global_position)
+			if d < bd:
+				bd = d
+				best = h
+	if best == null:
+		print("[autotest] no scanned people in the crowd")
+		return
+	# stop them for the photo, three quarter view from the front
+	best.speed = 0.0
+	best.set_meta("v", 0.0)
+	var f := -best.global_basis.z
+	var r := best.global_basis.x
+	var at := best.global_position + Vector3(0, 1.45, 0)
+	_look(at + f * 1.7 + r * 0.7 + Vector3(0, 0.05, 0), at)
+	print("[autotest] close person ", best.real.name, " at ", bd)
+
+func _s_player_close() -> void:
+	var p: Player = main.get("player")
+	var b := p.body
+	var at := b.global_position + Vector3(0, 1.0, 0)
+	_look(at - b.global_basis.z * 2.6 + b.global_basis.x * 1.0 + Vector3(0, 0.3, 0), at)
+
+## Frame the nearest modelled vehicle of the given kind, from its front quarter.
+func _vehicle_shot(scooter: bool) -> void:
+	var t: Traffic = main.get("traffic")
+	var p: Player = main.get("player")
+	if t == null or t.get("_vm") == null or (t._vm as Dictionary).is_empty():
+		print("[autotest] no modelled vehicles")
+		return
+	t.process_mode = Node.PROCESS_MODE_DISABLED
+	var best := Transform3D()
+	var bd := 1e9
+	for nm: String in t._vm:
+		if (nm.begins_with("scooter")) != scooter:
+			continue
+		for lod in 2:
+			var mm: MultiMesh = t._vm[nm][lod]
+			for i in mm.visible_instance_count:
+				var xf := mm.get_instance_transform(i)
+				var d := xf.origin.distance_to(p.global_position)
+				if d < bd:
+					bd = d
+					best = xf
+	if bd > 1e8:
+		print("[autotest] no vehicle found")
+		return
+	# bring the player close so the near model is drawn, then look at the front quarter
+	p.global_position = best.origin + best.basis.x * 4.0
+	t.process_mode = Node.PROCESS_MODE_INHERIT
+	t._process(0.0)
+	t.process_mode = Node.PROCESS_MODE_DISABLED
+	var fwd := -best.basis.z
+	var at := best.origin + Vector3(0, 0.8 if scooter else 0.75, 0)
+	var dist := 3.2 if scooter else 5.2
+	# take the side of the vehicle that has open street, not a wall
+	var space := p.get_world_3d().direct_space_state
+	var from := at + fwd * dist * 0.8 + best.basis.x * dist * 0.6 + Vector3(0, 0.6, 0)
+	for sgn: float in [1.0, -1.0, 1.0, -1.0]:
+		var c := at + fwd * dist * 0.8 * (1.0 if sgn > 0 else -1.0) * 1.0 + best.basis.x * dist * 0.6 * sgn + Vector3(0, 0.6, 0)
+		var q := PhysicsRayQueryParameters3D.create(at, c)
+		if space.intersect_ray(q).is_empty():
+			from = c
+			break
+	_look(from, at)
+	print("[autotest] vehicle at ", best.origin, " dist ", bd)
+
+func _s_car_close() -> void:
+	_vehicle_shot(false)
+
+func _s_scooter_close() -> void:
+	_vehicle_shot(true)
+
 func _s_real_aerial() -> void:
 	var p: Player = main.get("player")
 	var at := p.global_position
@@ -153,6 +248,167 @@ func _s_real_platform() -> void:
 	rail._place(true)
 	_player_cam()
 	print("[autotest] platform ", (main.get("hud") as HUD).place_label.text, " stations=", rail.stations.size())
+
+func _under() -> StationUnder:
+	var rail: Rail = main.get("rail")
+	if rail == null:
+		return null
+	rail._update_stations()
+	var best: StationUnder = null
+	for k: String in rail.stations:
+		var st := rail.stations[k] as StationUnder
+		if st and (best == null or st.exits.size() > best.exits.size()):
+			best = st
+	return best
+
+func _s_under_exit() -> void:
+	var st := _under()
+	if st == null or st.exits.is_empty():
+		print("[autotest] no walk-in station")
+		return
+	var e: Dictionary = st.exits[0]
+	var top: Vector3 = st.to_global(e["top"])
+	var dv: Vector3 = st.global_transform.basis * (e["dir"] as Vector3)
+	var sd := dv.cross(Vector3.UP).normalized()
+	var p: Player = main.get("player")
+	p.global_position = top - dv * 6.0 + Vector3(0, 0.2, 0)
+	(main.get("rail") as Rail)._push_holes()
+	if OS.get_environment("OJS_AERIAL") != "":
+		_look(top + Vector3(0.1, 30.0, 0), top)
+	else:
+		_look(top - dv * 9.0 + sd * 5.0 + Vector3(0, 5.0, 0), top + dv * 3.0)
+	print("[autotest] exit top=", top, " dir=", dv)
+	print("[autotest] exit ", st.zh, " exits=", st.exits.size(), " kind=", st.kind, " plat=", st.PLAT_L)
+
+func _s_under_stairs() -> void:
+	var st := _under()
+	if st == null or st.exits.is_empty():
+		return
+	var e: Dictionary = st.exits[0]
+	var top: Vector3 = st.to_global(e["top"])
+	var dv: Vector3 = st.global_transform.basis * (e["dir"] as Vector3)
+	_look(top - dv * 1.4 + Vector3(0, 1.7, 0), top + dv * 9.0 - Vector3(0, 4.5, 0))
+
+func _s_under_hall() -> void:
+	var st := _under()
+	if st == null:
+		return
+	var p: Player = main.get("player")
+	p.global_position = st.to_global(Vector3(-40, st.yc + 0.1, 3))
+	_look(st.to_global(Vector3(-46, st.yc + 1.7, 6)), st.to_global(Vector3(0, st.yc + 1.0, 0)))
+
+func _s_under_gates() -> void:
+	var st := _under()
+	if st == null:
+		return
+	var p: Player = main.get("player")
+	p.global_position = st.to_global(Vector3(26.5, st.yc + 0.1, 0.4))
+	_look(st.to_global(Vector3(31, st.yc + 1.6, -3.5)), st.to_global(Vector3(22, st.yc + 0.8, 1)))
+
+func _s_under_psd() -> void:
+	var st := _under()
+	if st == null:
+		return
+	var z := 1.5 if st.kind == "island" else st.o + Metro.CAR_W * 0.5 + 2.0
+	var ez := st.ISLAND_W * 0.5 if st.kind == "island" else st.o + Metro.CAR_W * 0.5 + 0.12
+	_look(st.to_global(Vector3(8, StationUnder.FLOOR + 1.6, z)), st.to_global(Vector3(-6, StationUnder.FLOOR + 1.2, ez + 0.2)))
+
+func _s_probe_formosa() -> void:
+	var rail: Rail = main.get("rail")
+	var p: Player = main.get("player")
+	p.global_position = TWWorld.geo_to_local(-618.3, 0.5, -2788.0)
+	rail._update_stations()
+	for k: String in rail.stations:
+		var st := rail.stations[k] as Node3D
+		var L: Dictionary = rail.lines[int(st.get_meta("line"))]
+		var stop: Dictionary = L["stops"][int(st.get_meta("stop"))]
+		if String(stop["name"]) != "美麗島":
+			continue
+		var b := st.global_transform.basis
+		var o := Vector3(TWWorld.gx(st.global_position), st.global_position.y, TWWorld.gz(st.global_position))
+		print("[probe] ", L["svc"]["id"], " origin=", o, " x=", b.x, " z=", b.z)
+		for q: Array in [["centre", -618.3, -2788.0], ["e1", -653.8, -2814.3], ["e2", -653.1, -2748.2], ["e3", -579.2, -2751.3], ["e4", -574.3, -2819.2], ["e5", -450.1, -2761.0], ["e6", -388.3, -2757.8], ["e7", -449.0, -2792.3], ["e8", -385.8, -2786.3], ["e9", -622.5, -2891.2], ["e10", -586.4, -2889.1], ["e11", -616.6, -2938.3]]:
+			var lp := st.to_local(TWWorld.geo_to_local(float(q[1]), 0.0, float(q[2])))
+			print("[probe]   ", q[0], " local=(%.1f, %.1f)" % [lp.x, lp.z])
+		var pl: Dictionary = stop.get("plat", {})
+		print("[probe]   plat=", pl, " d=", stop["d"])
+	_look(p.global_position + Vector3(0, 60, 1), p.global_position)
+
+func _formosa(line: String) -> StationUnder:
+	var rail: Rail = main.get("rail")
+	for attempt in 2:
+		rail._update_stations()
+		for k: String in rail.stations:
+			var st := rail.stations[k] as StationUnder
+			if st == null:
+				continue
+			var L: Dictionary = rail.lines[int(st.get_meta("line"))]
+			if String(L["svc"]["id"]) == line and st.zh == "美麗島":
+				return st
+		(main.get("player") as Player).global_position = TWWorld.geo_to_local(Rail.FORMOSA_C.x, 0.5, Rail.FORMOSA_C.y)
+	return null
+
+func _s_formosa_dome() -> void:
+	var st := _formosa("krt_red")
+	if st == null:
+		print("[autotest] no 美麗島")
+		return
+	var c: Vector2 = st.hall["c"]
+	var p: Player = main.get("player")
+	p.global_position = st.to_global(Vector3(c.x + 18, st.yc + 0.1, c.y + 6))
+	_look(st.to_global(Vector3(c.x + 21, st.yc + 1.5, c.y + 8)), st.to_global(Vector3(c.x, st.yc + 7.5, c.y)))
+	print("[autotest] formosa yc=", st.yc, " exits=", st.exits.size(), " holes=", st.holes.size())
+
+func _s_formosa_ring() -> void:
+	var st := _formosa("krt_red")
+	if st == null:
+		return
+	var c: Vector2 = st.hall["c"]
+	if OS.get_environment("OJS_UP") != "":
+		_look(st.to_global(Vector3(c.x + 0.3, st.yc + 1.7, c.y)), st.to_global(Vector3(c.x, st.yc + 20.0, c.y)))
+		var q0 := st.to_global(Vector3(c.x, st.yc, c.y))
+		for n in get_tree().root.find_children("*", "Light3D", true, false):
+			var L := n as Light3D
+			if L.is_visible_in_tree() and L.light_energy > 0.0 and (L is DirectionalLight3D or L.global_position.distance_to(q0) < 60.0):
+				print("LT ", L.get_class(), " ", L.get_path(), " e=", L.light_energy, " sh=", L.shadow_enabled, " y=", L.global_position.y)
+		return
+	_look(st.to_global(Vector3(c.x - 22, st.yc + 1.7, c.y - 8)), st.to_global(Vector3(c.x + 10, st.yc + 2.0, c.y + 4)))
+
+func _s_formosa_exit() -> void:
+	var st := _formosa("krt_red")
+	if st == null or st.exits.is_empty():
+		return
+	var e: Dictionary = st.exits[0]
+	var top: Vector3 = st.to_global(e["top"])
+	var dv: Vector3 = st.global_transform.basis * (e["dir"] as Vector3)
+	var sd := dv.cross(Vector3.UP).normalized()
+	(main.get("rail") as Rail)._push_holes()
+	if OS.get_environment("OJS_AERIAL") != "":
+		_look(top + Vector3(0.1, 40.0, 0), top)
+	else:
+		_look(top - dv * 10.0 + sd * 6.0 + Vector3(0, 2.4, 0), top + dv * 3.0 + Vector3(0, 2.0, 0))
+	print("[autotest] formosa exit ", e["ref"], " top=", top)
+
+func _s_formosa_well() -> void:
+	var st := _formosa("krt_red")
+	if st == null:
+		return
+	var xs: float = st.wells[0][0]
+	var sx: float = st.wells[0][1]
+	_look(st.to_global(Vector3(xs + sx * 0.5, st.yc + 3.2, 4.0)), st.to_global(Vector3(xs + sx * 20.0, st.yc - 10.0, 0)))
+
+func _s_formosa_red() -> void:
+	var st := _formosa("krt_red")
+	if st == null:
+		return
+	_look(st.to_global(Vector3(-40, StationUnder.FLOOR + 1.6, 1.5)), st.to_global(Vector3(10, StationUnder.FLOOR + 1.5, -1.0)))
+
+func _s_formosa_orange() -> void:
+	var st := _formosa("krt_orange")
+	if st == null:
+		print("[autotest] no orange 美麗島")
+		return
+	_look(st.to_global(Vector3(st.cx0 + 30, st.yc + 1.7, 4)), st.to_global(Vector3(st.cx0 - 10, st.yc + 2.0, 0)))
 
 func _s_real_ride() -> void:
 	var rail: Rail = main.get("rail")

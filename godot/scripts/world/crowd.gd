@@ -5,6 +5,7 @@ extends Node3D
 var target: Node3D
 var people: Array[Human] = []
 var count := 28
+var _look := randi() % 97
 var panic := false
 const RANGE := 140.0
 
@@ -90,6 +91,10 @@ func _make() -> Human:
 	h.umbrella_color = [Color(0.05, 0.05, 0.06), Color(0.6, 0.08, 0.1), Color(0.1, 0.2, 0.45), Color(0.7, 0.7, 0.72), Color(0.08, 0.3, 0.2)][randi() % 5]
 	if h.poncho:
 		h.top = [Color(0.85, 0.75, 0.1), Color(0.2, 0.35, 0.7), Color(0.7, 0.15, 0.2)][randi() % 3]
+	# go round the scanned people so the same face doesn't walk by twice in a row
+	_look += 1
+	h.look_id = _look
+	h.phone = not h.umbrella and randf() < 0.3
 	h.build()
 	add_child(h)
 	return h

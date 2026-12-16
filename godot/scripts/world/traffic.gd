@@ -1,6 +1,17 @@
 class_name Traffic
 extends Node3D
 ## Cars and scooters on the road grid around the player, drawn with MultiMesh.
+## With the modelled vehicles in assets/vehicles (built by ci/car_build.py), each model gets a
+## near and a far MultiMesh; without them the old block shapes stand in.
+
+const VDIR := "res://assets/vehicles/"
+const CAR_MODELS := ["sedan", "sedan", "hatch", "hatch", "suv", "suv", "mpv", "truck"]
+const NEAR := 48.0
+var weather: Weather
+var _vm := {}        # model name -> [near MultiMesh, far MultiMesh]
+var _vcount := {}    # model name -> [near used, far used]
+var _lamps: Array[StandardMaterial3D] = []
+var _paint: StandardMaterial3D
 
 const RANGE := 360.0
 var target: Node3D
@@ -15,6 +26,7 @@ var count := 70
 var panic := false
 
 func _ready() -> void:
+	_load_models()
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.roughness = 0.18
@@ -33,6 +45,69 @@ func _ready() -> void:
 	_scoot = _mk(_box(Vector3(0.62, 0.75, 1.75), paint), true)
 	_rider = _mk(_box(Vector3(0.55, 0.95, 0.5), paint), true)
 
+## The modelled vehicles: one mesh per model and distance, with paint taken from each car's colour.
+func _load_models() -> void:
+	if not ResourceLoader.exists(VDIR + "sedan.glb"):
+		return
+	_paint = StandardMaterial3D.new()
+	_paint.vertex_color_use_as_albedo = true
+	_paint.roughness = 0.22
+	_paint.metallic = 0.45
+	_paint.clearcoat_enabled = true
+	_paint.clearcoat_roughness = 0.08
+	for nm: String in ["sedan", "hatch", "suv", "mpv", "taxi", "truck", "scooter", "scooter_m"]:
+		var pair: Array = []
+		for suffix: String in ["", "_far"]:
+			var path := VDIR + nm + suffix + ".glb"
+			if not ResourceLoader.exists(path):
+				path = VDIR + nm + ".glb"
+			if not ResourceLoader.exists(path):
+				break
+			var mesh := _mesh_of(load(path) as PackedScene)
+			if mesh == null:
+				break
+			var mm := _mk(mesh, true)
+			var mi := mm.get_meta("mi") as MultiMeshInstance3D
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if suffix == "" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if suffix == "_far":
+				mi.visibility_range_end = RANGE * 1.2
+			pair.append(mm)
+		if pair.size() == 2:
+			_vm[nm] = pair
+			_vcount[nm] = [0, 0]
+
+func _mesh_of(ps: PackedScene) -> Mesh:
+	if ps == null:
+		return null
+	var root := ps.instantiate()
+	var mis := root.find_children("*", "MeshInstance3D", true, false)
+	if mis.is_empty():
+		root.free()
+		return null
+	var src: Mesh = (mis[0] as MeshInstance3D).mesh
+	var mesh := src.duplicate() as Mesh
+	for i in mesh.get_surface_count():
+		var m := mesh.surface_get_material(i) as StandardMaterial3D
+		if m == null:
+			continue
+		match m.resource_name:
+			"paint":
+				mesh.surface_set_material(i, _paint)
+			"glass":
+				var g := m.duplicate() as StandardMaterial3D
+				g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				g.albedo_color = Color(0.03, 0.04, 0.05, 0.62)
+				g.roughness = 0.04
+				g.metallic = 0.3
+				mesh.surface_set_material(i, g)
+			"lamp_front", "lamp_rear", "lamp_amber", "sign":
+				var l := m.duplicate() as StandardMaterial3D
+				l.emission_enabled = true
+				mesh.surface_set_material(i, l)
+				_lamps.append(l)
+	root.free()
+	return mesh
+
 func _box(size: Vector3, m: Material) -> BoxMesh:
 	var b := BoxMesh.new()
 	b.size = size
@@ -46,7 +121,9 @@ func _mk(mesh: Mesh, colors: bool) -> MultiMesh:
 	mm.mesh = mesh
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(mi)
+	mm.set_meta("mi", mi)
 	return mm
 
 func set_count(n: int) -> void:
@@ -80,6 +157,20 @@ func _spawn_real(car: Dictionary) -> void:
 	if randf() < 0.07:
 		car["col"] = Color(0.95, 0.78, 0.05)
 	car["rider"] = [Color(0.1, 0.3, 0.6), Color(0.65, 0.1, 0.12), Color(0.85, 0.7, 0.1), Color(0.2, 0.2, 0.22)][randi() % 4]
+	_pick_model(car)
+
+## Which modelled vehicle this car is: yellow cars are cabs, scooters get one of two riders.
+func _pick_model(car: Dictionary) -> void:
+	if car["scooter"]:
+		car["model"] = "scooter" if randf() < 0.5 else "scooter_m"
+		var sc := [Color(0.85, 0.85, 0.86), Color(0.08, 0.08, 0.09), Color(0.12, 0.22, 0.45), Color(0.6, 0.1, 0.1), Color(0.75, 0.72, 0.62), Color(0.35, 0.55, 0.42)]
+		car["col"] = sc[randi() % sc.size()]
+	elif (car["col"] as Color).is_equal_approx(Color(0.95, 0.78, 0.05)):
+		car["model"] = "taxi"
+	else:
+		car["model"] = CAR_MODELS[randi() % CAR_MODELS.size()]
+		if car["model"] == "truck" and randf() < 0.6:
+			car["col"] = [Color(0.85, 0.86, 0.88), Color(0.12, 0.24, 0.5)][randi() % 2]
 
 ## Where a real-map car is now, and which way it faces.
 static func path_pose(pts: PackedVector2Array, seg: int, t: float, off: float) -> Array:
@@ -119,6 +210,7 @@ func _spawn(car: Dictionary, near: bool) -> void:
 	if randf() < 0.07:
 		car["col"] = Color(0.95, 0.78, 0.05) # taxi yellow
 	car["rider"] = [Color(0.1, 0.3, 0.6), Color(0.65, 0.1, 0.12), Color(0.85, 0.7, 0.1), Color(0.2, 0.2, 0.22)][randi() % 4]
+	_pick_model(car)
 
 func _process(dt: float) -> void:
 	if target == null:
@@ -138,6 +230,17 @@ func _process(dt: float) -> void:
 	var ic := 0
 	var isc := 0
 	var ih := 0
+	for nm: String in _vm:
+		for lod in 2:
+			var vm: MultiMesh = _vm[nm][lod]
+			if vm.instance_count != need:
+				vm.instance_count = need
+			_vcount[nm][lod] = 0
+	if not _lamps.is_empty():
+		# lamps glow brighter as night falls; tail lamps stay lit, as in traffic
+		var night := 1.0 - clampf(weather.day if weather else 0.0, 0.0, 1.0)
+		for l in _lamps:
+			l.emission_energy_multiplier = lerpf(0.6, 3.2, night)
 	var real := TWWorld.active() and TWWorld.inst.visible
 	var respawns := 0
 	for c in cars:
@@ -189,6 +292,16 @@ func _process(dt: float) -> void:
 				continue
 		var basis := Basis.looking_at(fwd, Vector3.UP)
 		var side := basis.x
+		if not _vm.is_empty() and c.has("model"):
+			var nm: String = c["model"]
+			var lod := 0 if pos.distance_to(p) < NEAR else 1
+			var mm: MultiMesh = _vm[nm][lod]
+			var k: int = _vcount[nm][lod]
+			if k < mm.instance_count:
+				mm.set_instance_transform(k, Transform3D(basis, pos))
+				mm.set_instance_color(k, c["col"])
+				_vcount[nm][lod] = k + 1
+			continue
 		if c["scooter"]:
 			var t := Transform3D(basis, pos + Vector3(0, 0.55, 0))
 			_scoot.set_instance_transform(isc, t)
@@ -215,3 +328,6 @@ func _process(dt: float) -> void:
 	_rider.visible_instance_count = isc
 	_head.visible_instance_count = ih
 	_tail.visible_instance_count = ih
+	for nm: String in _vm:
+		for lod in 2:
+			(_vm[nm][lod] as MultiMesh).visible_instance_count = _vcount[nm][lod]

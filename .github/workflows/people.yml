@@ -1,0 +1,46 @@
+name: Build people and vehicles (Rocketbox scans, MIT; modelled cars)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths: [ "ci/rb_convert.py", "ci/people_build.sh", "ci/people_sparse.txt", "ci/car_build.py", "ci/rider_bake.py", ".github/workflows/people.yml" ]
+
+permissions:
+  contents: write
+
+jobs:
+  people:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Blender as a Python module
+        run: pip install -q bpy==5.3.1
+      - name: Fetch the chosen scans and clips
+        run: |
+          git clone -q --depth 1 --filter=blob:none --no-checkout https://github.com/microsoft/Microsoft-Rocketbox.git ~/rb
+          cd ~/rb
+          git sparse-checkout init --no-cone
+          cp $GITHUB_WORKSPACE/ci/people_sparse.txt .git/info/sparse-checkout
+          git checkout -q HEAD
+          du -sh Assets
+      - name: Convert
+        run: ci/people_build.sh ~/rb out/people
+      - name: Model the vehicles, with scanned people at the wheel
+        run: PEOPLE_DIR=out/people python3 ci/car_build.py out/vehicles 2>&1 | grep -E "^done|^no |Error|Traceback|line "
+      - name: Publish to the people-data branch
+        run: |
+          cp ci/people_LICENSE.txt out/people/LICENSE.txt
+          du -sh out/people
+          du -sh out/vehicles; ls out/vehicles
+          test -f out/vehicles/sedan.glb && test -f out/vehicles/scooter_far.glb
+          tar -C out -czf people.tgz people vehicles
+          mkdir -p /tmp/pub && mv people.tgz /tmp/pub/ && cd /tmp/pub
+          git init -q -b people-data
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "people ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" people-data

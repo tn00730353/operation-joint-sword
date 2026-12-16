@@ -3,7 +3,7 @@ name: Build Operation Joint Sword (Godot)
 on:
   push:
     branches: [ "main" ]
-    paths-ignore: [ "ci/osm_tiles.py", "ci/osm_preview.py", ".github/workflows/osm-data.yml", "ci/voice_lines.py", "ci/voice_gen.py", ".github/workflows/voice.yml" ]
+    paths-ignore: [ "ci/osm_tiles.py", "ci/osm_preview.py", ".github/workflows/osm-data.yml", "ci/voice_lines.py", "ci/voice_gen.py", ".github/workflows/voice.yml", "ci/rb_convert.py", "ci/people_build.sh", "ci/people_sparse.txt", "ci/car_build.py", "ci/rider_bake.py", ".github/workflows/people.yml", "ci/osm_stations.py", ".github/workflows/stations.yml" ]
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,16 @@ jobs:
             du -sh godot/data/tw; ls godot/data/tw | wc -l
           else
             echo "::warning::no Taiwan map data cached yet; this build only has the harbour city"
+          fi
+
+      - name: Put the scanned people into the game
+        run: |
+          if git fetch -q origin people-data 2>/dev/null; then
+            git show FETCH_HEAD:people.tgz > /tmp/people.tgz
+            mkdir -p godot/assets && tar -C godot/assets -xzf /tmp/people.tgz
+            du -sh godot/assets/people godot/assets/vehicles 2>/dev/null; ls godot/assets/people godot/assets/vehicles 2>/dev/null | head -40
+          else
+            echo "::warning::no scanned people yet; people use the simple figure"
           fi
 
       - name: Put the recorded voices into the game

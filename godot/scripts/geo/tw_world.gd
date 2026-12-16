@@ -7,6 +7,9 @@ extends Node3D
 signal rebased(dx: float, dz: float)
 
 static var inst: TWWorld
+## The street-level ground slab collides on its own layer, so a station exit can let you walk down
+## through it while the rest of the world stays solid.
+const GROUND_LAYER := 128
 static var ox := 0.0
 static var oz := 0.0
 const REBASE := 3000.0
@@ -95,6 +98,26 @@ func _ready() -> void:
 	_cbody = StaticBody3D.new()
 	_cbody.collision_layer = 1
 	add_child(_cbody)
+
+## Open stair wells: up to eight [centre Vector2 (local xz), half size Vector2, angle] where the ground
+## is not drawn.
+func set_holes(h: Array) -> void:
+	var a := PackedVector4Array()
+	var b := PackedVector4Array()
+	for i in 8:
+		if i < h.size():
+			var e: Array = h[i]
+			var c: Vector2 = e[0]
+			var hs: Vector2 = e[1]
+			var ang: float = e[2]
+			a.append(Vector4(c.x, c.y, cos(ang), sin(ang)))
+			b.append(Vector4(hs.x, hs.y, 1.0, 0.0))
+		else:
+			a.append(Vector4.ZERO)
+			b.append(Vector4.ZERO)
+	for m: ShaderMaterial in [mat_land, mat_road]:
+		m.set_shader_parameter("hole_a", a)
+		m.set_shader_parameter("hole_b", b)
 
 func set_wetness(w: float) -> void:
 	for m: ShaderMaterial in [mat_land, mat_road, mat_bld]:
@@ -229,6 +252,7 @@ func _collect(all := false) -> void:
 		_piers(node, a["piers"])
 		# a thick ground slab so stations and passages can sit below street level
 		var body := StaticBody3D.new()
+		body.collision_layer = GROUND_LAYER
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
 		var t := TWData.tile_size()
@@ -382,6 +406,22 @@ func _update_colliders(p: Vector3) -> void:
 		if not keep.has(id):
 			(_colliders[id] as Node).queue_free()
 			_colliders.erase(id)
+
+## True when the world point p (y ignored) is inside a building footprint, grown by pad metres.
+func in_building(p: Vector3, pad := 0.0) -> bool:
+	var hit := [false]
+	_for_buildings(p, 30.0, func(_k: Vector2i, _bi: int, b: Array, off: Vector3) -> void:
+		if hit[0]:
+			return
+		var hx: Vector2 = b[3]
+		var c: Vector2 = b[2]
+		var yaw: float = b[4]
+		var d := p - (off + Vector3(c.x, 0, c.y))
+		var lx := d.x * cos(yaw) + d.z * sin(yaw)
+		var lz := -d.x * sin(yaw) + d.z * cos(yaw)
+		if absf(lx) < hx.x + pad and absf(lz) < hx.y + pad:
+			hit[0] = true)
+	return hit[0]
 
 ## Building records in the shape Interiors expects, nearest first.
 func buildings_near(p: Vector3, r: float) -> Array:

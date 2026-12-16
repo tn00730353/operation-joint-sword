@@ -27,7 +27,7 @@ const GRAV := 22.0
 
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | TWWorld.GROUND_LAYER
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.32
@@ -41,6 +41,8 @@ func _ready() -> void:
 	body.bottom = Color(0.2, 0.21, 0.24)
 	body.hair = Color(0.03, 0.03, 0.03)
 	body.poncho = false
+	body.sex = "m"
+	body.look_id = 5   # Male_Adult_10: a young Taiwanese man in a red track jacket
 	body.build()
 	add_child(body)
 	yaw_pivot = Node3D.new()
@@ -50,7 +52,7 @@ func _ready() -> void:
 	yaw_pivot.add_child(pitch_pivot)
 	arm = SpringArm3D.new()
 	arm.spring_length = float(Settings.get_v("camera_distance"))
-	arm.collision_mask = 1
+	arm.collision_mask = 1 | TWWorld.GROUND_LAYER
 	arm.margin = 0.25
 	arm.position = Vector3(0.55, 0.0, 0)
 	pitch_pivot.add_child(arm)
