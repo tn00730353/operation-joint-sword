@@ -57,8 +57,12 @@ jobs:
           PYTHONUTF8: "1"
         run: |
           cd ~/bv
+          # single_inference.py sits at the checkout's top and imports matcha from third_party
+          export PYTHONPATH=$HOME/bv:$HOME/bv/third_party/Matcha-TTS
+          python3 -c "import single_inference, matcha" || exit 1
           python3 $GITHUB_WORKSPACE/ci/voice_gen.py $GITHUB_WORKSPACE/lines.json ${{ matrix.shard }} 6 $GITHUB_WORKSPACE/voice 2>&1 | grep -v -E "^Content to be|^Speaker prompt|Generated voice saved|^Elapsed|^Generated audio" | tail -200
-          find $GITHUB_WORKSPACE/voice -name "*.ogg" | wc -l
+          n=$(find $GITHUB_WORKSPACE/voice -name "*.ogg" 2>/dev/null | wc -l); echo "clips $n"
+          test "$n" -gt 0
       - uses: actions/upload-artifact@v4
         with:
           name: voice-${{ matrix.shard }}
@@ -89,6 +93,8 @@ jobs:
                   missing += 1
           json.dump(idx, open("out/voice/index.json", "w", encoding="utf-8"), ensure_ascii=False)
           print("clips", {k: len(v) for k, v in idx.items()}, "missing", missing)
+          # never replace good voices with an empty set
+          assert sum(len(v) for v in idx.values()) > 0.8 * len(items), "too few clips"
           PY
           du -sh out/voice
           # a few samples to listen to
