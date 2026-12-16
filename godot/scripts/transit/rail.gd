@@ -31,6 +31,7 @@ var at := 0
 var state := "idle"
 var timer := 0.0
 var aboard := false
+var _grace := 0   # frames after a teleport when the rider check is skipped
 var _scan := 0.0
 var _said := ""
 var _tunnel: MultiMeshInstance3D
@@ -356,7 +357,10 @@ func _physics_process(dt: float) -> void:
 				_announce_depart()
 	car.v = v
 	_place(false)
-	aboard = car.is_inside(player.global_position)
+	if _grace > 0:
+		_grace -= 1
+	else:
+		aboard = car.is_inside(player.global_position)
 	if TWWorld.inst:
 		TWWorld.inst.ride_lock = aboard and state != "dwell"
 	if car.strip:
@@ -384,7 +388,9 @@ func _place(teleport: bool) -> void:
 	if teleport:
 		car.train.sync_to_physics = false
 		car.train.global_transform = xf
+		PhysicsServer3D.body_set_state(car.train.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, xf)
 		car.train.set_deferred("sync_to_physics", true)
+		_grace = 10
 	else:
 		car.train.global_transform = xf
 
@@ -407,8 +413,12 @@ func skip_ahead() -> void:
 		var lp := TWWorld.geo_to_local(p[0], 0.0, p[1])
 		TWWorld.inst.rebase(snappedf(lp.x, 512.0), snappedf(lp.z, 512.0))
 	_place(true)
+	# move the rider with the train in the same frame, or the train thinks it has left you behind
 	if player.seat == null:
 		player.global_position = car.train.global_transform * rel
+	else:
+		player.global_position = player.seat.global_position
+	aboard = true
 	if TWWorld.inst:
 		TWWorld.inst.build_all_now()
 		TWWorld.inst.ride_lock = true

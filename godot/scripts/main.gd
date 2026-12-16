@@ -297,6 +297,12 @@ func _process(dt: float) -> void:
 	var rain := float(Settings.get_v("rain_density")) * weather.rain_amount
 	var shelter := 0.25 if indoors else 1.0
 	var cam_in := cam != null and ((not real and metro.is_inside(cam.global_position)) or _inside_building(cam.global_position))
+	if real and cam != null and rail != null and not cam_in:
+		# no rain underground, inside the train or under a platform roof
+		var cp := cam.global_position
+		cam_in = cp.y < -2.0 or (rail.car != null and rail.state != "idle" and rail.car.is_inside(cp)) or not rail.platform_at(cp).is_empty()
+	if real and rail != null and (p.y < -2.0 or not rail.platform_at(p).is_empty()):
+		shelter = 0.2 if p.y < -2.0 else 0.6
 	weather.rain.visible = not cam_in
 	weather.splash.visible = not cam_in
 	sound.bed("rain_light_loop", clampf(rain, 0.0, 1.0) * 0.7 * shelter, dt)
