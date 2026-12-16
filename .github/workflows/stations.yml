@@ -1,0 +1,33 @@
+name: Station detail from OpenStreetMap
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths: [ "ci/osm_stations.py", ".github/workflows/stations.yml" ]
+
+permissions:
+  contents: write
+
+jobs:
+  stations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: pip install -q osmium
+      - name: Download Taiwan extract
+        run: curl -fsSL -o ~/taiwan.osm.pbf https://download.geofabrik.de/asia/taiwan-latest.osm.pbf
+      - name: Extract
+        run: |
+          mkdir -p out
+          python3 ci/osm_stations.py ~/taiwan.osm.pbf out/stations_detail.json 22.6061802 120.3078782 2>&1 | tee out/stations.log
+          ls -la out
+      - name: Publish
+        run: |
+          cd out
+          git init -q -b station-data
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "station detail ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" station-data
