@@ -3,7 +3,7 @@ name: Build Operation Joint Sword (Godot)
 on:
   push:
     branches: [ "main" ]
-    paths-ignore: [ "ci/osm_tiles.py", "ci/osm_preview.py", ".github/workflows/osm-data.yml" ]
+    paths-ignore: [ "ci/osm_tiles.py", "ci/osm_preview.py", ".github/workflows/osm-data.yml", "ci/voice_lines.py", "ci/voice_gen.py", ".github/workflows/voice.yml" ]
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,16 @@ jobs:
             du -sh godot/data/tw; ls godot/data/tw | wc -l
           else
             echo "::warning::no Taiwan map data cached yet; this build only has the harbour city"
+          fi
+
+      - name: Put the recorded voices into the game
+        run: |
+          if git fetch -q origin voice-data 2>/dev/null; then
+            git show FETCH_HEAD:voice.tgz > /tmp/voice.tgz
+            mkdir -p godot/assets && tar -C godot/assets -xzf /tmp/voice.tgz
+            du -sh godot/assets/voice; python3 -c "import json;d=json.load(open('godot/assets/voice/index.json'));print({k:len(v) for k,v in d.items()})"
+          else
+            echo "::warning::no recorded voices yet; lines show as subtitles only"
           fi
 
       - uses: actions/setup-java@v4

@@ -46,7 +46,10 @@ jobs:
           git clone --depth 1 --recursive https://github.com/mtkresearch/BreezyVoice.git ~/bv
           cd ~/bv
           grep -v -E "onnxruntime-gpu|deepspeed|extra-index-url|modelscope|gradio|fastapi" requirements.txt > req.txt
+          pip install -q "setuptools<70" wheel
           pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.3.1 torchaudio==2.3.1
+          # openai-whisper's setup still imports pkg_resources: build it against the old setuptools
+          pip install -q --no-build-isolation openai-whisper==20231117
           pip install -q -r req.txt onnxruntime==1.16.3 transformers
           pip list 2>/dev/null | grep -i -E "torch|onnx|cosy|g2pw|whisper" || true
       - name: Record

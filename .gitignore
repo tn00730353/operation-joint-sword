@@ -12,3 +12,4 @@ build/
 *.import
 godot/data/tw/
 ci/__pycache__/
+godot/assets/voice/
