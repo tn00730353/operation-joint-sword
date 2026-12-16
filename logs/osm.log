@@ -1,0 +1,16 @@
+reading /home/runner/osm/taiwan.osm.pbf
+roads 552939 rails 8503 buildings 603443 stations 584 coast 1799
+origin 22.6061802 120.3078782
+land polygons 786
+tiles 6395 bytes 54526070
+overview items 49368 bytes 2564472
+rail graph {0: 30944, 1: 4021, 2: 13323, 3: 3004} joins 10847
+service thsr stops 12 km 348.0 points 1600 ok
+service tra_west stops 21 km 401.1 points 3821 ok
+service tra_local_ks stops 18 km 85.9 points 753 ok
+service krt_red stops 24 km 29.8 points 359 ok
+  bad leg krt_orange 大東 -> 鳳山國中 path km 3.5 straight km 0.9
+service krt_orange stops 14 km 13.0 points 251 with gaps
+done
+preview done
+69M	/home/runner/tw
