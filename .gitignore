@@ -10,3 +10,4 @@ godot/.godot/
 godot/android/
 build/
 *.import
+godot/data/tw/

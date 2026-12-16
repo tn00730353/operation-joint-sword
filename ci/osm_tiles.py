@@ -39,9 +39,14 @@ class H(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
         self.roads, self.rails, self.blds, self.stations, self.coast = [], [], [], [], []
+        self.places = []
 
     def node(self, n):
         t = n.tags
+        pl = t.get("place")
+        if pl in ("city", "town", "suburb", "village", "quarter", "neighbourhood") and t.get("name"):
+            rank = {"city": 0, "town": 1, "suburb": 2, "quarter": 3, "village": 3, "neighbourhood": 4}[pl]
+            self.places.append((rank, t.get("name:zh-Hant") or t.get("name"), n.location.lat, n.location.lon))
         rw = t.get("railway", "")
         if rw in ("station", "halt") or (t.get("public_transport") == "station" and t.get("train") == "yes"):
             name = t.get("name:zh-Hant") or t.get("name", "")
@@ -72,7 +77,7 @@ class H(osmium.SimpleHandler):
                 return
             lanes = ROAD_LANES[c]
             try:
-                lanes = max(1, min(8, int(str(t.get("lanes", lanes)).split(";")[0])))
+                lanes = max(1, min(8, int(t.get("lanes", str(lanes)).split(";")[0])))
             except ValueError:
                 pass
             self.roads.append((c, lanes, t.get("name", ""), t.get("bridge") == "yes", pts, [nd.ref for nd in w.nodes]))
@@ -172,11 +177,62 @@ for k_, name, svc, pts, refs, bridge, tunnel in h.rails:
     xy = densify([proj(*p) for p in pts])
     for k, ch in split_by_tile(xy):
         tiles[k]["l"].append((k_, name, bridge, tunnel, ch))
+def area(xy):
+    a = 0.0
+    for i in range(len(xy)):
+        x0, z0 = xy[i - 1]
+        x1, z1 = xy[i]
+        a += x0 * z1 - x1 * z0
+    return a * 0.5
+
+def obb(xy):
+    best = None
+    for i in range(len(xy)):
+        ax, az = xy[i - 1]
+        bx, bz = xy[i]
+        L = math.hypot(bx - ax, bz - az)
+        if L < 0.5:
+            continue
+        ux, uz = (bx - ax) / L, (bz - az) / L
+        us = [x * ux + z * uz for x, z in xy]
+        vs = [-x * uz + z * ux for x, z in xy]
+        w, d = max(us) - min(us), max(vs) - min(vs)
+        if best is None or w * d < best[0]:
+            cu, cv = (max(us) + min(us)) * 0.5, (max(vs) + min(vs)) * 0.5
+            best = (w * d, cu * ux - cv * uz, cu * uz + cv * ux, w * 0.5, d * 0.5, math.atan2(uz, ux))
+    return best
+
+def hrand(x, z):
+    v = math.sin(x * 12.9898 + z * 78.233) * 43758.5453
+    return v - math.floor(v)
+
 for hgt, typ, name, pts in h.blds:
     xy = [proj(*p) for p in pts]
-    cx = sum(p[0] for p in xy) / len(xy)
-    cz = sum(p[1] for p in xy) / len(xy)
-    tiles[tkey(cx, cz)]["b"].append((hgt, name, xy))
+    if area(xy) < 0:
+        xy.reverse()
+    A = abs(area(xy))
+    if A < 12.0:
+        continue
+    ob = obb(xy)
+    if ob is None:
+        continue
+    cx, cz = ob[1], ob[2]
+    if hgt <= 0.0:
+        r = hrand(cx, cz)
+        if typ in ("house", "detached", "shed", "garage", "roof", "hut", "farm_auxiliary", "greenhouse"):
+            hgt = 4.0 + r * 4.0
+        elif A < 60:
+            hgt = 7.0 + r * 6.0
+        elif A < 400:
+            hgt = 10.0 + r * 9.0       # three to six storey street houses
+        elif A < 2500:
+            hgt = 14.0 + r * 18.0
+        else:
+            hgt = 12.0 + r * 12.0      # big footprints are often factories and malls
+        est = 1
+    else:
+        est = 0
+    tiles[tkey(cx, cz)]["b"].append((hgt, est, ob, xy))
 for kind, name, lat, lon in h.stations:
     x, z = proj(lat, lon)
     tiles[tkey(x, z)]["s"].append((kind, name, x, z))
@@ -232,8 +288,11 @@ for k, T in tiles.items():
         out += struct.pack("<BBB", c, lanes, 1 if bridge else 0) + s8(name) + pts_bytes(ch, cx, cz)
     for kk, name, bridge, tunnel, ch in T["l"]:
         out += struct.pack("<BBB", kk, 1 if bridge else 0, 1 if tunnel else 0) + s8(name) + pts_bytes(ch, cx, cz)
-    for hgt, name, xy in T["b"]:
-        out += struct.pack("<H", int(min(hgt, 600.0) * 10)) + pts_bytes(xy, cx, cz)
+    for hgt, est, ob, xy in T["b"]:
+        _a, ox, oz, hx, hz, yaw = ob
+        out += struct.pack("<HBhhHHh", int(min(hgt, 600.0) * 10), est, q(ox, cx), q(oz, cz),
+                           min(65535, int(hx * Q)), min(65535, int(hz * Q)), int(round(yaw * 10000)))
+        out += pts_bytes(xy, cx, cz)
     for kind, name, x, z in T["s"]:
         out += struct.pack("<Bhh", kind, q(x, cx), q(z, cz)) + s8(name)
     fn = os.path.join(OUT, "t_%d_%d.bin" % k)
@@ -272,11 +331,15 @@ print("overview items", len(items), "bytes", len(ov), flush=True)
 # ---------------------------------------------------------------- rail graph and services
 graph = {k: collections.defaultdict(list) for k in range(4)}
 coords = {}
+level = {}
 for k_, name, svc, pts, refs, bridge, tunnel in h.rails:
     if svc < 0:
         continue
+    lv = 1 if bridge else (-1 if tunnel else 0)
     for i in range(len(refs)):
         coords[refs[i]] = proj(*pts[i])
+        if lv != 0 or refs[i] not in level:
+            level[refs[i]] = lv
     for i in range(1, len(refs)):
         a, b = refs[i - 1], refs[i]
         d = math.hypot(coords[a][0] - coords[b][0], coords[a][1] - coords[b][1])
@@ -336,9 +399,9 @@ for sv in SERVICES:
     k_ = sv["kind"]
     found = []
     for s in sv["stops"]:
-        cand = by_name.get((k_, s))
+        cand = by_name.get((k_, norm(s)))
         if not cand and k_ == 1:
-            cand = by_name.get((0, s))
+            cand = by_name.get((0, norm(s)))
         if not cand:
             print("  missing stop", sv["id"], s)
             continue
@@ -352,12 +415,14 @@ for sv in SERVICES:
         print("skip service", sv["id"])
         continue
     line = []
+    lev = []
     stops = []
     acc = 0.0
     ok = True
     for i, (s, n, x, z) in enumerate(found):
         if i == 0:
             line.append(coords[n])
+            lev.append(level.get(n, 0))
             stops.append({"name": s, "d": 0.0})
             continue
         p = path(k_, found[i - 1][1], n)
@@ -369,11 +434,34 @@ for sv in SERVICES:
             c = coords[node]
             acc += math.hypot(c[0] - line[-1][0], c[1] - line[-1][1])
             line.append(c)
+            lev.append(level.get(node, 0))
         stops.append({"name": s, "d": round(acc, 1)})
-    simp = simplify(line, 6.0)
+    # height profile: viaducts, ground and tunnels, eased with ramps
+    up = 14.0 if k_ == 1 else 10.0
+    down = -14.0
+    hts = [up if v > 0 else (down if v < 0 else 0.0) for v in lev]
+    dist = [0.0]
+    for i in range(1, len(line)):
+        dist.append(dist[-1] + math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
+    grade = 0.035
+    for i in range(1, len(hts)):
+        hts[i] = max(hts[i], hts[i - 1] - grade * (dist[i] - dist[i - 1])) if hts[i] < hts[i - 1] else min(hts[i], hts[i - 1] + grade * (dist[i] - dist[i - 1]))
+    for i in range(len(hts) - 2, -1, -1):
+        hts[i] = max(hts[i], hts[i + 1] - grade * (dist[i + 1] - dist[i])) if hts[i] < hts[i + 1] else min(hts[i], hts[i + 1] + grade * (dist[i + 1] - dist[i]))
+    # stations sit level: take the height at each stop
+    keep = [0]
+    for i in range(1, len(line) - 1):
+        if dist[i] - dist[keep[-1]] >= 6.0 or abs(hts[i] - hts[keep[-1]]) > 0.5:
+            keep.append(i)
+    keep.append(len(line) - 1)
+    simp = [line[i] for i in keep]
+    sh = [hts[i] for i in keep]
+    for st_ in stops:
+        j = min(range(len(keep)), key=lambda m: abs(dist[keep[m]] - st_["d"]))
+        st_["y"] = round(sh[j], 1)
     services.append({"id": sv["id"], "name": sv["name"], "train": sv["train"], "kind": k_, "vmax": sv["vmax"],
                      "length": round(acc, 1), "stops": stops,
-                     "line": [[round(x, 1), round(z, 1)] for x, z in simp]})
+                     "line": [[round(x, 1), round(z, 1), round(y, 1)] for (x, z), y in zip(simp, sh)]})
     print("service", sv["id"], "stops", len(stops), "km", round(acc / 1000, 1), "points", len(simp), "ok" if ok else "with gaps", flush=True)
 
 json.dump({"services": services}, open(os.path.join(OUT, "services.json"), "w"), ensure_ascii=False)
@@ -381,6 +469,7 @@ xs = [t[0] for t in index]
 zs = [t[1] for t in index]
 json.dump({"origin": [LAT0, LON0], "tile": TILE, "q": Q, "mask": MASK,
            "bounds": [min(xs), min(zs), max(xs), max(zs)],
-           "tiles": [[t[0], t[1]] for t in index]},
+           "tiles": [[t[0], t[1]] for t in index],
+           "places": [[r, n, round(proj(la, lo)[0], 1), round(proj(la, lo)[1], 1)] for r, n, la, lo in h.places]},
           open(os.path.join(OUT, "meta.json"), "w"))
 print("done")

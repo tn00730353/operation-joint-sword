@@ -36,7 +36,7 @@ def read_tile(tx, tz):
         k, br, tu = struct.unpack_from("<BBB", b, o); o += 3
         nm = s8(); rails.append((k, nm, pts()))
     for _ in range(nb):
-        hh, = struct.unpack_from("<H", b, o); o += 2
+        hh, est, ox, oz, hx, hz, yaw = struct.unpack_from("<HBhhHHh", b, o); o += 13
         blds.append((hh / 10.0, pts()))
     for _ in range(ns):
         k, x, z = struct.unpack_from("<Bhh", b, o); o += 5
@@ -111,6 +111,6 @@ for kind, c, xy in items:
         d.line([P(*p) for p in xy], fill=ROADC[c], width=1)
 sv = json.load(open(os.path.join(D, "services.json")))["services"]
 for v in sv:
-    d.line([P(*p) for p in v["line"]], fill=RAILC[v["kind"]], width=3)
+    d.line([P(p[0], p[1]) for p in v["line"]], fill=RAILC[v["kind"]], width=3)
 im.save(os.path.join(OUT, "taiwan_overview.png"))
 print("preview done")
