@@ -1,0 +1,42 @@
+stations 583
+stations with detail 574 {'exit': 1066, 'indoor': 3633, 'lift': 371, 'steps': 3527, 'platform': 1024, 'hall': 440}
+  公館 subway {'exit': 10, 'indoor': 710, 'lift': 10, 'steps': 164, 'platform': 3, 'hall': 1}
+  忠孝新生 subway {'exit': 11, 'indoor': 362, 'lift': 3, 'steps': 58, 'platform': 11}
+  桃園 train {'indoor': 327, 'exit': 9, 'lift': 2, 'hall': 1, 'platform': 4, 'steps': 24}
+  松山機場 subway {'exit': 3, 'indoor': 173, 'platform': 7, 'hall': 1, 'steps': 44, 'lift': 6}
+  臺北 train {'exit': 28, 'indoor': 82, 'lift': 2, 'steps': 55, 'platform': 4, 'hall': 1}
+  中正紀念堂 subway {'exit': 25, 'indoor': 74, 'lift': 2, 'platform': 2, 'steps': 59}
+  劍潭 subway {'exit': 3, 'platform': 1, 'steps': 102, 'indoor': 4, 'hall': 1}
+  景美 subway {'exit': 5, 'indoor': 43, 'lift': 1, 'steps': 59, 'platform': 1}
+  古亭 subway {'exit': 10, 'indoor': 48, 'lift': 1, 'steps': 40, 'platform': 4, 'hall': 1}
+  臺北大學 subway {'indoor': 39, 'exit': 14, 'lift': 8, 'steps': 33, 'hall': 3, 'platform': 2}
+  台北 train {'exit': 28, 'lift': 7, 'indoor': 28, 'hall': 1, 'steps': 25, 'platform': 4}
+  臺電大樓 subway {'exit': 7, 'indoor': 52, 'lift': 1, 'steps': 28, 'platform': 3, 'hall': 1}
+  臺北車站 subway {'exit': 17, 'indoor': 38, 'lift': 7, 'steps': 23, 'hall': 1, 'platform': 2}
+  萬隆 subway {'indoor': 41, 'exit': 5, 'steps': 41, 'platform': 1}
+  象山 subway {'exit': 4, 'lift': 6, 'indoor': 38, 'steps': 35, 'hall': 1, 'platform': 1}
+  新店 subway {'indoor': 6, 'exit': 2, 'steps': 74, 'platform': 1}
+  臺大醫院 subway {'exit': 15, 'indoor': 50, 'lift': 3, 'steps': 12, 'platform': 3}
+  芝山 subway {'exit': 3, 'indoor': 9, 'platform': 1, 'steps': 67, 'hall': 1}
+  鶯歌 train {'indoor': 46, 'exit': 2, 'lift': 4, 'hall': 1, 'platform': 3, 'steps': 21}
+  麟光 subway {'exit': 2, 'indoor': 2, 'steps': 68, 'hall': 1, 'platform': 2}
+  臺南 train {'indoor': 35, 'exit': 5, 'platform': 6, 'steps': 25, 'hall': 3}
+  松山 subway {'exit': 7, 'indoor': 12, 'lift': 3, 'steps': 49, 'platform': 1}
+  新竹 train {'exit': 9, 'indoor': 17, 'lift': 5, 'steps': 36, 'platform': 3, 'hall': 1}
+  中山 subway {'exit': 17, 'indoor': 21, 'lift': 7, 'platform': 3, 'steps': 22}
+  大橋頭 subway {'exit': 11, 'indoor': 18, 'steps': 31, 'platform': 6}
+  基隆 train {'lift': 2, 'indoor': 22, 'steps': 32, 'platform': 5, 'hall': 1}
+  板橋 train {'lift': 4, 'exit': 9, 'indoor': 26, 'steps': 19, 'platform': 2}
+  雙連 subway {'exit': 7, 'indoor': 22, 'platform': 1, 'steps': 29}
+  臺北車站 subway {'exit': 26, 'indoor': 16, 'platform': 5, 'steps': 11}
+  忠孝敦化 subway {'exit': 14, 'lift': 1, 'hall': 1, 'platform': 5, 'steps': 22, 'indoor': 14}
+  市政府 subway {'exit': 4, 'indoor': 36, 'lift': 5, 'steps': 8, 'hall': 1, 'platform': 1}
+  昆陽 subway {'exit': 16, 'indoor': 16, 'lift': 1, 'steps': 19, 'platform': 1}
+  小碧潭 subway {'exit': 4, 'indoor': 25, 'steps': 22, 'platform': 1}
+  圓山 subway {'lift': 1, 'exit': 2, 'indoor': 13, 'platform': 2, 'steps': 33}
+  三坑 train {'indoor': 2, 'steps': 47, 'platform': 1}
+  忠孝復興 subway {'exit': 12, 'indoor': 14, 'steps': 15, 'platform': 7, 'hall': 1}
+  臺北101/世貿 subway {'exit': 11, 'indoor': 28, 'lift': 1, 'steps': 7, 'platform': 2}
+  行天宮 subway {'exit': 6, 'indoor': 20, 'steps': 19, 'platform': 3}
+  北門 subway {'lift': 3, 'exit': 22, 'indoor': 5, 'platform': 2, 'steps': 15}
+  西門 subway {'exit': 14, 'indoor': 15, 'platform': 5, 'steps': 11, 'lift': 1}
