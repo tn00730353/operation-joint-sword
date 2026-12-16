@@ -6,6 +6,17 @@ usage: voice_gen.py <lines.json> <shard> <shards> <out dir>
 """
 import json, os, subprocess, sys, time
 import torch
+import soundfile as sf
+import torchaudio
+# torchaudio's sox backend crashes (segfault) reading the prompt on the runners: read and write wav
+# with soundfile instead, everywhere BreezyVoice calls torchaudio.load / save
+def _ta_load(path, *a, **k):
+    data, sr = sf.read(str(path), dtype="float32", always_2d=True)
+    return torch.from_numpy(data.T.copy()), sr
+def _ta_save(path, src, sample_rate, *a, **k):
+    sf.write(str(path), src.detach().cpu().float().numpy().T, int(sample_rate))
+torchaudio.load = _ta_load
+torchaudio.save = _ta_save
 from single_inference import single_inference, CustomCosyVoice
 from g2pw import G2PWConverter
 
