@@ -56,6 +56,7 @@ var defaults := {
 	"subtitles": true,
 	"show_fps": true,
 	"siren": true,
+	"voice_on": true,
 	"brightness": 1.0,      # 0.5 .. 2.5
 	"time_of_day": 0,       # 0 follows the war, 1 day, 2 dusk, 3 night
 	"battle_cam": true,     # cinematic shots in battle

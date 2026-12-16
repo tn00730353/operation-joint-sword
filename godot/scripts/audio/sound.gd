@@ -7,6 +7,7 @@ var _cache := {}
 var listener_pos := Vector3.ZERO
 var beds := {}
 var siren: AudioStreamPlayer
+var _siren_tw: Tween
 static var inst: Sound
 
 func _ready() -> void:
@@ -69,9 +70,18 @@ func play3d(n: String, pos: Vector3, vol_db := 0.0, unit := 30.0, pitch := 1.0) 
 func play_siren(n: String) -> void:
 	if not Settings.get_v("siren"):
 		return
+	if _siren_tw:
+		_siren_tw.kill()
 	siren.stream = stream(n)
-	siren.volume_db = -3.0
+	siren.volume_db = -6.0
 	siren.play()
+	# Keep it short: fade out after about twelve seconds.
+	_siren_tw = create_tween()
+	_siren_tw.tween_interval(10.0)
+	_siren_tw.tween_property(siren, "volume_db", -60.0, 2.5)
+	_siren_tw.tween_callback(siren.stop)
 
 func stop_siren() -> void:
+	if _siren_tw:
+		_siren_tw.kill()
 	siren.stop()

@@ -196,7 +196,8 @@ func _show(i: int) -> void:
 			_slider("vol_voice", "人聲", 0.0, 1.0, 0.01, "pct")
 			_slider("vol_ambience", "環境音", 0.0, 1.0, 0.01, "pct")
 			_slider("vol_music", "配樂", 0.0, 1.0, 0.01, "pct")
-			_toggle("siren", "防空警報聲")
+			_toggle("siren", "防空警報聲（開戰時響一次）")
+			_toggle("voice_on", "語音播報（每一步唸出來）")
 		"其他":
 			_section("作戰")
 			_toggle("battle_cam", "電影式戰鬥鏡頭")

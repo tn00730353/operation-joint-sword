@@ -147,6 +147,8 @@ func enter_peace() -> void:
 		return
 	in_war = false
 	weather.fog_scale = 1.0
+	sound.stop_siren()
+	Voice.stop()
 	campaign.process_mode = Node.PROCESS_MODE_DISABLED
 	war_ui.hide_all()
 	_set_focus(player)

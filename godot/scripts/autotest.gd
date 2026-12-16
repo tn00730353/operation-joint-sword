@@ -100,6 +100,9 @@ func _s_aerial() -> void:
 	_look(Vector3(-930, 70, 230), Vector3(-1150, 0, 20))
 
 func _s_station() -> void:
+	var hud_n = main.get("hud")
+	if hud_n and hud_n.map_view and hud_n.map_view.visible:
+		hud_n.map_view.close()
 	var m: Metro = main.get("metro")
 	m.at = 2
 	m.s = Metro.station_x(2)

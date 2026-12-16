@@ -596,6 +596,7 @@ func say(who: String, text: String, sec: float) -> void:
 	sub_box.visible = true
 	sub_box.reset_size()
 	sub_t = sec
+	Voice.speak(who, text)
 
 # ------------------------------------------------------------ news lower-third
 
@@ -723,6 +724,7 @@ func _reveal_line() -> void:
 	v.modulate.a = 0.0
 	create_tween().tween_property(v, "modulate:a", 1.0, 0.6)
 	Sfx.radio()
+	Voice.speak(String(row[0]), String(row[1]), false)
 
 # ------------------------------------------------------------ frame + tap picking
 

@@ -21,6 +21,7 @@ var contacts: Array = []
 var wave := -1
 var wave_of_day := 0
 var day := 1
+var _siren_played := false
 var kills := 0
 var evac := 0.0
 var khh := 0.0
@@ -54,6 +55,7 @@ func _ready() -> void:
 func begin(key: String) -> void:
 	branch = key
 	B = OOB.BRANCHES[key]
+	_siren_played = false
 	for a in allies:
 		(a["node"] as Node3D).queue_free()
 	allies.clear()
@@ -136,13 +138,13 @@ func start_wave() -> void:
 	_mission()
 	if tp:
 		ui.banner("殲滅台北計畫", "共軍啟動聯合火力打擊，彈道飛彈飛向台北。攔下它們。", false, 5.0)
-		sound.play_siren("siren_air_raid")
 		sound.play2d("pws_alert", -2.0, "SFX")
 		Settings.vibrate(900)
 		_say(OOB.RADAR, "偵測到大量彈道飛彈升空，目標台北！重複，目標台北！", 6.0)
 	else:
 		ui.banner(OOB.wave_name(wave), "開戰第%s天．%s" % [OOB.zh(day), "敵軍接近中，點紅點下達對策"], false, 3.5)
-		if wave_of_day == 0:
+		if not _siren_played:
+			_siren_played = true
 			sound.play_siren("siren_air_raid")
 		_say(OOB.RADAR, "雷達發現新目標，共 %d 批，正向港區接近。" % defs.size(), 5.0)
 	ui.news(OOB.wave_news(wave, defs))
@@ -908,8 +910,8 @@ func _revive(a: Dictionary, frac: float) -> void:
 
 func _wave_cleared() -> void:
 	wave_of_day += 1
-	sound.play_siren("siren_all_clear")
 	if wave_of_day >= OOB.WAVES_PER_DAY:
+		sound.play_siren("siren_all_clear")
 		get_tree().create_timer(3.2, false).timeout.connect(start_night)
 		return
 	for a: Dictionary in allies:
