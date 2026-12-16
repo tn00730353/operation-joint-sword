@@ -18,7 +18,9 @@ mine = [o for i, o in enumerate(items) if i % SHARDS == SHARD]
 print("shard", SHARD, "of", SHARDS, "clips", len(mine), flush=True)
 cosy = CustomCosyVoice("MediaTek-Research/BreezyVoice-300M")
 torch.set_num_threads(max(1, os.cpu_count() or 1))
+print("model loaded", flush=True)
 g2p = G2PWConverter()
+print("g2pw loaded", flush=True)
 t0 = time.time()
 failed = 0
 for n, o in enumerate(mine):
@@ -39,7 +41,7 @@ for n, o in enumerate(mine):
     except Exception as e:
         failed += 1
         print("FAILED", o["key"], e, flush=True)
-    if n % 10 == 0:
+    if n % 10 == 0 or n < 3:
         el = time.time() - t0
         print("done %d/%d  %.0fs elapsed" % (n + 1, len(mine), el), flush=True)
 print("shard finished, failed", failed, "time", round(time.time() - t0), flush=True)

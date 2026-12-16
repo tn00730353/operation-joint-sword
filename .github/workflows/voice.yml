@@ -50,10 +50,9 @@ jobs:
           pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.3.1 torchaudio==2.3.1
           # openai-whisper's setup still imports pkg_resources: build it against the old setuptools
           pip install -q --no-build-isolation openai-whisper==20231117
-          pip install -q -r req.txt onnxruntime==1.16.3 transformers
-          # new runner kernels refuse onnxruntime's executable-stack flag; clear it
-          pip install -q "patchelf>=0.18" "ruamel.yaml<0.18"
-          for f in $(python3 -c "import site,glob;print(' '.join(glob.glob(site.getsitepackages()[0]+'/onnxruntime/capi/*.so')))"); do patchelf --clear-execstack "$f"; done
+          pip install -q -r req.txt onnxruntime==1.20.1 transformers
+          # onnxruntime 1.20 no longer asks for an executable stack, which new runner kernels refuse
+          pip install -q "ruamel.yaml<0.18"
           python3 -c "import onnxruntime; print('ort', onnxruntime.__version__)"
           pip list 2>/dev/null | grep -i -E "torch|onnx|cosy|g2pw|whisper" || true
       - name: Record
@@ -64,7 +63,8 @@ jobs:
           # single_inference.py sits at the checkout's top and imports matcha from third_party
           export PYTHONPATH=$HOME/bv:$HOME/bv/third_party/Matcha-TTS
           python3 -c "import single_inference, matcha" || exit 1
-          python3 $GITHUB_WORKSPACE/ci/voice_gen.py $GITHUB_WORKSPACE/lines.json ${{ matrix.shard }} 6 $GITHUB_WORKSPACE/voice 2>&1 | grep -v -E "^Content to be|^Speaker prompt|Generated voice saved|^Elapsed|^Generated audio" | tail -200
+          set -o pipefail
+          python3 -X faulthandler $GITHUB_WORKSPACE/ci/voice_gen.py $GITHUB_WORKSPACE/lines.json ${{ matrix.shard }} 6 $GITHUB_WORKSPACE/voice 2>&1 | grep -v -E "^Content to be|^Speaker prompt|Generated voice saved|^Elapsed|^Generated audio" | tail -200
           n=$(find $GITHUB_WORKSPACE/voice -name "*.ogg" 2>/dev/null | wc -l); echo "clips $n"
           test "$n" -gt 0
       - uses: actions/upload-artifact@v4
