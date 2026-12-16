@@ -100,6 +100,10 @@ func set_wetness(w: float) -> void:
 	for m: ShaderMaterial in [mat_land, mat_road, mat_bld]:
 		m.set_shader_parameter("wetness", w)
 
+## 0 night .. 1 day: lit windows glow at night and read as glass in daylight.
+func set_daylight(d: float) -> void:
+	mat_bld.set_shader_parameter("window_energy", lerpf(2.4, 0.55, clampf(d, 0.0, 1.0)))
+
 func _process(dt: float) -> void:
 	if target == null or not TWData.available:
 		return

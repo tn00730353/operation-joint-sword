@@ -234,6 +234,7 @@ func _process(dt: float) -> void:
 		far_sea.global_position = Vector3(snappedf(cp.x, 400.0), -1.2, snappedf(cp.z, 400.0))
 		if TWWorld.active():
 			TWWorld.inst.set_wetness(clampf(rain_amount, 0.0, 1.0))
+			TWWorld.inst.set_daylight(day)
 	else:
 		ground.global_position = Vector3(snappedf(p.x, City.BLOCK), 0, snappedf(p.z, City.BLOCK))
 		sea.global_position.z = snappedf(p.z, 200.0)

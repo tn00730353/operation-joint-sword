@@ -12,8 +12,8 @@ void fragment() {
 	float walk = UV2.y;
 	float hw = UV2.x;
 	float a = abs(UV.x);
-	vec3 asphalt = vec3(0.045, 0.047, 0.05) * (0.8 + 0.4 * n2);
-	vec3 pave = vec3(0.26, 0.25, 0.235) * (0.85 + 0.3 * n2);
+	vec3 asphalt = vec3(0.06, 0.062, 0.066) * (0.8 + 0.4 * n2);
+	vec3 pave = vec3(0.36, 0.33, 0.29) * (0.85 + 0.3 * n2);
 	// paving joints on the sidewalk
 	float joint = walk * (step(fract(UV.y / 0.6), 0.06) + step(fract(UV.x / 0.6), 0.06));
 	pave *= 1.0 - joint * 0.25;
@@ -27,9 +27,9 @@ void fragment() {
 	vec3 paint = vec3(0.72, 0.72, 0.68);
 	col = mix(col, paint, clamp(edge + lanes + centre * (1.0 - yellow), 0.0, 1.0) * 0.85);
 	col = mix(col, vec3(0.75, 0.6, 0.12), yellow * 0.9);
-	float puddle = smoothstep(0.55, 0.62, n1 * 0.7 + n2 * 0.3) * road;
+	float puddle = smoothstep(0.6, 0.66, n1 * 0.7 + n2 * 0.3) * road * wetness;
 	ALBEDO = col * mix(1.0, 0.55, wetness);
-	ROUGHNESS = mix(mix(0.9, 0.32, wetness), 0.02, puddle);
-	SPECULAR = 0.5 + 0.3 * wetness;
+	ROUGHNESS = mix(mix(0.9, 0.5, wetness * road), 0.05, puddle);
+	SPECULAR = mix(0.35, 0.3 + 0.2 * wetness, road);
 	METALLIC = puddle * 0.2;
 }
