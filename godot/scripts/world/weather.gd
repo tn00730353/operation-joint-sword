@@ -13,6 +13,7 @@ var rain: GPUParticles3D
 var splash: GPUParticles3D
 var ground: MeshInstance3D
 var sea: MeshInstance3D
+var far_sea: MeshInstance3D
 var lights: Array[OmniLight3D] = []
 var rain_amount := 1.0
 var _flash := 0.0
@@ -20,6 +21,10 @@ var _next_strike := 6.0
 var _light_t := 0.0
 var war_glow := 0.0
 var fire_lights: Array[OmniLight3D] = []
+var sky_mat: ProceduralSkyMaterial
+var auto_day := 1.0   # what the game wants when the time setting follows the war
+var day := 1.0        # 0 night .. 0.5 dusk .. 1 overcast day
+var fog_scale := 1.0  # the war view looks kilometres out to sea, so it thins the fog
 
 func _ready() -> void:
 	world_env = WorldEnvironment.new()
@@ -34,6 +39,7 @@ func _ready() -> void:
 	sm.sun_angle_max = 1.0
 	sm.sky_energy_multiplier = 1.0
 	sky.sky_material = sm
+	sky_mat = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -106,6 +112,17 @@ func _ready() -> void:
 	sea.position = Vector3(City.COAST_X - 1500.0, -1.4, 0)
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
+	# open water out to the horizon for the war view
+	far_sea = MeshInstance3D.new()
+	var fp := PlaneMesh.new()
+	fp.size = Vector2(24000, 24000)
+	fp.subdivide_width = 48
+	fp.subdivide_depth = 48
+	far_sea.mesh = fp
+	far_sea.material_override = om
+	far_sea.position = Vector3(City.COAST_X - 12000.0 + 10.0, -2.4, 0)
+	far_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(far_sea)
 
 	rain = GPUParticles3D.new()
 	var rp := ParticleProcessMaterial.new()
@@ -204,6 +221,7 @@ func _process(dt: float) -> void:
 	splash.global_position = Vector3(cp.x, 0.05, cp.z)
 	ground.global_position = Vector3(snappedf(p.x, City.BLOCK), 0, snappedf(p.z, City.BLOCK))
 	sea.global_position.z = snappedf(p.z, 200.0)
+	far_sea.global_position.z = snappedf(p.z, 200.0)
 	# lightning
 	_next_strike -= dt
 	if _next_strike <= 0.0:
@@ -211,9 +229,26 @@ func _process(dt: float) -> void:
 		strike()
 	_flash = maxf(0.0, _flash - dt * 3.2)
 	var flick := _flash * (0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.06))
-	env.ambient_light_energy = 0.55 + flick * 3.5 + war_glow * 0.4
-	moon.light_energy = 0.12 + flick * 2.6
-	env.fog_light_color = Color(0.11, 0.115, 0.13).lerp(Color(0.5, 0.55, 0.7), flick * 0.6).lerp(Color(0.35, 0.16, 0.08), war_glow * 0.5)
+	var tod := int(Settings.get_v("time_of_day"))
+	var want: float = auto_day if tod == 0 else [1.0, 1.0, 0.5, 0.0][tod]
+	day = move_toward(day, want, dt * 0.12)
+	var bright := float(Settings.get_v("brightness"))
+	var d := day
+	var dusk := 1.0 - absf(d - 0.5) * 2.0
+	var top := Color(0.03, 0.035, 0.05).lerp(Color(0.3, 0.35, 0.42), d)
+	var hor := Color(0.12, 0.11, 0.12).lerp(Color(0.5, 0.53, 0.56), d).lerp(Color(0.72, 0.42, 0.28), dusk * 0.55)
+	sky_mat.sky_top_color = top
+	sky_mat.sky_horizon_color = hor
+	sky_mat.ground_horizon_color = hor * 0.9
+	sky_mat.ground_bottom_color = top * 0.5
+	env.ambient_light_energy = (0.7 + d * 0.3 + flick * 3.5 + war_glow * 0.4) * bright
+	moon.light_energy = (0.2 + d * 0.55 + flick * 2.6) * bright
+	moon.light_color = Color(0.55, 0.62, 0.8).lerp(Color(0.9, 0.9, 0.9), d).lerp(Color(1.0, 0.7, 0.5), dusk * 0.5)
+	moon.rotation_degrees.x = lerpf(-38.0, -52.0, d) if dusk < 0.6 else -14.0
+	env.tonemap_exposure = lerpf(1.15, 0.92, d) * bright
+	var fogc := Color(0.14, 0.145, 0.165).lerp(Color(0.46, 0.49, 0.52), d).lerp(Color(0.6, 0.42, 0.32), dusk * 0.4)
+	env.fog_light_color = fogc.lerp(Color(0.5, 0.55, 0.7), flick * 0.6).lerp(Color(0.45, 0.22, 0.1), war_glow * 0.4)
+	env.fog_density = 0.0038 * float(Settings.get_v("fog")) * lerpf(1.0, 0.35, d) * fog_scale
 	# pool of real lights placed on the street lamps nearest the camera
 	_light_t -= dt
 	if _light_t <= 0.0 and city:

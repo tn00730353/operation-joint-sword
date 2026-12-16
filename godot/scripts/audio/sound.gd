@@ -7,8 +7,10 @@ var _cache := {}
 var listener_pos := Vector3.ZERO
 var beds := {}
 var siren: AudioStreamPlayer
+static var inst: Sound
 
 func _ready() -> void:
+	inst = self
 	for n in ["rain_light_loop", "rain_heavy_loop", "wind_loop", "sea_loop", "city_loop"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = U.load_stream(DIR + n + ".ogg", true)

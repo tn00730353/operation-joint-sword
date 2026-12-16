@@ -42,6 +42,9 @@ var btn_cancel: HudButton
 var btn_view: HudButton
 var btn_act: HudButton
 var _layout_backup := {}
+var walk_enabled := true
+var map_view: MapView
+var btn_map: HudButton
 
 func _ready() -> void:
 	layer = 10
@@ -90,6 +93,15 @@ func _ready() -> void:
 	btn_settings.offset_top = 352
 	btn_settings.offset_bottom = 418
 	btn_settings.tapped.connect(func() -> void: open_settings())
+	btn_map = _btn("地圖", Vector2(0, 0), Vector2(140, 66))
+	btn_map.anchor_left = 1.0
+	btn_map.anchor_right = 1.0
+	btn_map.offset_left = -348
+	btn_map.offset_right = -208
+	btn_map.offset_top = 352
+	btn_map.offset_bottom = 418
+	btn_map.tapped.connect(func() -> void: open_map())
+	btn_map.name = "map"
 	fps_label = UIStyle.label("", 24, UIStyle.DIM)
 	fps_label.anchor_left = 1.0
 	fps_label.anchor_right = 1.0
@@ -146,6 +158,9 @@ func _ready() -> void:
 	menu.closed.connect(func() -> void: get_tree().paused = false)
 	menu.layout_requested.connect(start_layout_edit)
 	_make_edit_bar()
+	map_view = MapView.new()
+	root.add_child(map_view)
+	map_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Settings.changed.connect(func(k: String) -> void:
 		if k == "*" or k.begins_with("hud_"):
 			apply_layout())
@@ -157,7 +172,36 @@ func _ready() -> void:
 		btn_run.visible = false
 
 func _layout_buttons() -> Array:
-	return [btn_run, btn_crouch, btn_view, btn_act, btn_mode, btn_settings]
+	return [btn_run, btn_crouch, btn_view, btn_act, btn_mode, btn_settings, btn_map]
+
+func open_map() -> void:
+	map_view.player = player
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	stick.end()
+	_look_touch = -1
+	map_view.open()
+
+var _vis_backup := {}
+
+func set_walk_ui(on: bool) -> void:
+	if walk_enabled == on:
+		return
+	walk_enabled = on
+	if not on:
+		stick.end()
+		_look_touch = -1
+		map_view.visible = false
+		_vis_backup.clear()
+		for c in root.get_children():
+			if c == menu:
+				continue
+			_vis_backup[c] = (c as CanvasItem).visible
+			(c as CanvasItem).visible = false
+	else:
+		for c in _vis_backup.keys():
+			if is_instance_valid(c) and c != map_view:
+				(c as CanvasItem).visible = _vis_backup[c]
+		_vis_backup.clear()
 
 func apply_layout() -> void:
 	var lay = Settings.get_v("hud_layout")
@@ -376,7 +420,7 @@ func _process(dt: float) -> void:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 
 func _buttons() -> Array:
-	var arr: Array = [btn_run, btn_crouch, btn_view, btn_mode, btn_settings]
+	var arr: Array = [btn_run, btn_crouch, btn_view, btn_mode, btn_settings, btn_map]
 	if btn_act.visible:
 		arr.append(btn_act)
 	if war_panel.visible:
@@ -384,7 +428,7 @@ func _buttons() -> Array:
 	return arr
 
 func _input(e: InputEvent) -> void:
-	if menu.visible:
+	if menu.visible or not walk_enabled or map_view.visible:
 		return
 	if editing:
 		_edit_input(e)
@@ -400,6 +444,10 @@ func _input(e: InputEvent) -> void:
 			var mp := minimap.pick(t.position)
 			if mp >= 0:
 				enemy_picked.emit(mp)
+				return
+			if minimap.get_parent().get_global_rect().has_point(t.position):
+				open_map()
+				get_viewport().set_input_as_handled()
 				return
 			var wp := _pick_world(t.position)
 			if wp >= 0:
@@ -433,6 +481,9 @@ func _input(e: InputEvent) -> void:
 				btn_view.press()
 			elif e.is_action_pressed("mode"):
 				btn_mode.press()
+			elif e.is_action_pressed("map"):
+				open_map()
+				get_viewport().set_input_as_handled()
 			elif e.is_action_pressed("use") and btn_act.visible:
 				btn_act.press()
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and player:

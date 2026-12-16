@@ -22,19 +22,25 @@ func _ready() -> void:
 	main.add_child(cam)
 	Settings.set_v("fps_cap", 0)
 	Settings.set_v("show_fps", false)
+	Settings.set_v("auto_battle", true)
+	Settings.set_v("battle_speed", 2.0)
 	steps = [
-		[90, _s_street, "01_街道"],
-		[40, _s_aerial, "02_港口空拍"],
-		[50, _s_station, "03_捷運月台"],
-		[40, _s_doors, "04_車門"],
+		[80, _s_title, "01_開場畫面"],
+		[90, _s_street, "02_白天街道"],
+		[30, _s_map, "03_全畫面地圖"],
+		[50, _s_station, "04_捷運月台"],
 		[40, _s_train_inside, "05_車廂內"],
-		[40, _s_sitting, "06_坐下"],
-		[60, _s_riding, "06b_行駛中"],
-		[60, _s_interior, "07_室內"],
-		[60, _s_war, "08_空襲警報"],
-		[50, _s_explode, "09_爆炸與戰術"],
-		[20, _s_settings, "10_設定"],
-		[20, _s_settings_look, "11_操作設定"],
+		[20, _s_settings_bright, "06_亮度設定"],
+		[20, _s_branch, "07_選擇軍種"],
+		[70, _s_war_start, "08_戰區全景"],
+		[60, _s_contacts, "09_敵軍接近"],
+		[20, _s_strat, "10_下達對策"],
+		[50, _s_battle, "11_交戰"],
+		[45, _s_noop, "12_飛彈飛行"],
+		[45, _s_noop, "13_攔截與命中"],
+		[60, _s_taipei, "14_殲滅台北計畫"],
+		[60, _s_night, "15_夜間劇情"],
+		[50, _s_next_day, "16_隔天新聞"],
 	]
 	print("[autotest] start, shots -> ", dir)
 
@@ -79,6 +85,10 @@ func _player_cam() -> void:
 	p.cam.make_current()
 
 func _s_street() -> void:
+	main.call("enter_peace")
+	Settings.set_v("time_of_day", 1)
+	(main.get("weather") as Weather).day = 1.0
+	(main.get("city") as City).build_all_now()
 	_player_cam()
 
 func _s_aerial() -> void:
@@ -145,25 +155,67 @@ func _s_interior() -> void:
 	ints.open_building(rec)
 	_look(pos + Vector3(-sz.x * 0.4, 1.6, -sz.z * 0.35), pos + Vector3(sz.x * 0.3, 1.0, sz.z * 0.3))
 
-func _s_war() -> void:
-	var p: Player = main.get("player")
-	p.global_position = Vector3(Metro.station_x(3) + 50.0, 0.2, 10.6)
-	_player_cam()
-	(main.get("war") as War).set_active(true)
+func _main_call(fn: String, args := []) -> void:
+	main.callv(fn, args)
 
-func _s_explode() -> void:
-	var p: Player = main.get("player")
-	var fwd := -p.cam.global_transform.basis.z
-	fwd.y = 0
-	var at := p.global_position + fwd.normalized() * 45.0
-	(main.get("vfx") as VFX).explode(at, 1.4)
-	var w: War = main.get("war")
-	if w.enemies.size() > 0:
-		w.pick(0)
+func _camp() -> Campaign:
+	return main.get("campaign")
 
-func _s_settings() -> void:
-	(main.get("hud") as HUD).open_settings()
+func _s_title() -> void:
+	pass
 
-func _s_settings_look() -> void:
-	var menu: SettingsMenu = (main.get("hud") as HUD).menu
-	menu._show(2)
+func _s_noop() -> void:
+	pass
+
+func _s_map() -> void:
+	(main.get("hud") as HUD).open_map()
+
+func _s_settings_bright() -> void:
+	var hud: HUD = main.get("hud")
+	hud.map_view.close()
+	hud.open_settings()
+	hud.menu._show(0)
+
+func _s_branch() -> void:
+	var hud: HUD = main.get("hud")
+	hud.menu.visible = false
+	get_tree().paused = false
+	Settings.set_v("time_of_day", 0)
+	main.call("enter_title")
+	(main.get("war_ui") as WarUI).show_branch()
+
+func _s_war_start() -> void:
+	var city: City = main.get("city")
+	main.call("enter_war")
+	_camp().begin("navy")
+	city._refresh(Vector2i(floori(-1000.0 / City.CHUNK), 0))
+	city.build_all_now()
+
+func _s_contacts() -> void:
+	_camp()._next_wave_t = -1.0
+	_camp().start_wave()
+	for c: Dictionary in _camp().contacts:
+		c["t"] = 0.55
+
+func _s_strat() -> void:
+	var cs := _camp().alive_contacts()
+	if cs.size() > 0:
+		_camp().open_strat(cs[0]["id"])
+
+func _s_battle() -> void:
+	var cs := _camp().alive_contacts()
+	if cs.size() > 0:
+		_camp().choose_strat(cs[0]["id"], 3)
+
+func _s_taipei() -> void:
+	var c := _camp()
+	c.wave = 2
+	c.start_wave()
+
+func _s_night() -> void:
+	_camp().start_night()
+	(main.get("weather") as Weather).day = 0.05
+
+func _s_next_day() -> void:
+	(main.get("war_ui") as WarUI).night_box.visible = false
+	_camp().end_night()
