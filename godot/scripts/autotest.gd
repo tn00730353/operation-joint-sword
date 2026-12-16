@@ -119,7 +119,7 @@ func _s_doors() -> void:
 func _s_route_strip() -> void:
 	var m: Metro = main.get("metro")
 	var c := m.train.global_position
-	_look(c + Vector3(3.65, 1.75, 0.3), c + Vector3(3.65, 2.14, -1.4))
+	_look(c + Vector3(3.65, 1.95, -0.45), c + Vector3(3.65, 2.12, -1.4))
 
 func _s_train_inside() -> void:
 	var m: Metro = main.get("metro")

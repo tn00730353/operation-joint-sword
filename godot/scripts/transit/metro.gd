@@ -430,7 +430,7 @@ func _build_route_strips() -> void:
 				var m := MeshInstance3D.new()
 				m.mesh = q
 				m.material_override = mat
-				m.position = Vector3(cx + off, 2.14, side * (hw - 0.05))
+				m.position = Vector3(cx + off, 2.14, side * (hw - 0.07))
 				m.rotation.y = PI if side > 0.0 else 0.0
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				train.add_child(m)
