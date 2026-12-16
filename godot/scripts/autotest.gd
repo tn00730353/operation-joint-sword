@@ -175,8 +175,11 @@ func _s_real_skip() -> void:
 	print("[autotest] ride state=", rail.state, " aboard=", rail.aboard, " at=", rail.at)
 	rail.skip_ahead()
 	var c := rail.car.train.global_transform
-	_look(c * Vector3(3.65, 1.95, -0.45), c * Vector3(3.65, 2.12, -1.4))
+	_look(c * Vector3(-1.0, 1.75, 0.6), c * Vector3(3.65, 2.1, -1.4))
 	print("[autotest] after skip d=", rail.d, " place=", (main.get("hud") as HUD).place_label.text)
+	print("[autotest] train=", rail.car.train.global_position, " player=", (main.get("player") as Player).global_position)
+	get_tree().create_timer(0.5).timeout.connect(func() -> void:
+		print("[autotest] later train=", rail.car.train.global_position, " player=", (main.get("player") as Player).global_position, " cam=", get_viewport().get_camera_3d().global_position))
 
 func _s_aerial() -> void:
 	var p: Player = main.get("player")
