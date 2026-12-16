@@ -16,7 +16,7 @@ var _me: Button
 
 const PLACES := [
 	["高雄港", Vector2(-1120, -420)], ["前鎮漁港", Vector2(-1080, 380)], ["台灣海峽", Vector2(-1900, 0)],
-	["三多商圈", Vector2(400, -260)], ["中央公園", Vector2(780, 120)], ["凱旋路", Vector2(-400, 200)],
+	["苓雅區", Vector2(420, -420)], ["新興區", Vector2(900, 420)], ["前鎮區", Vector2(-380, 460)],
 ]
 
 func _ready() -> void:
@@ -140,16 +140,7 @@ func _draw() -> void:
 	# coastline and quay
 	if cx > -10.0 and cx < size.x + 10.0:
 		draw_line(Vector2(cx, 0), Vector2(cx, size.y), Color(0.75, 0.85, 0.95), 4.0)
-	# metro line along z = 0
-	var ma := w2s(Vector2(Metro.station_x(0) - 120.0, 0))
-	var mb := w2s(Vector2(Metro.station_x(Metro.STATIONS.size() - 1) + 120.0, 0))
-	draw_line(ma, mb, Color(0.95, 0.45, 0.15), 7.0)
-	for i in Metro.STATIONS.size():
-		var sp := w2s(Vector2(Metro.station_x(i), 0))
-		draw_circle(sp, 13.0, Color.WHITE)
-		draw_circle(sp, 8.0, Color(0.95, 0.45, 0.15))
-		if zoom > 0.08:
-			_text(sp + Vector2(0, -26 if i % 2 == 0 else 46), "R%d %s" % [3 + i, Metro.STATIONS[i][0]], 24, Color.WHITE)
+	_draw_metro()
 	for pl: Array in PLACES:
 		_text(w2s(pl[1]), pl[0], 30 if pl[0] == "台灣海峽" else 26, Color(0.85, 0.9, 0.95, 0.85))
 	# you
@@ -171,6 +162,64 @@ func _draw() -> void:
 	draw_string(_font, s0 + Vector2(sl + 12, 10), "%d 公尺" % int(m), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
 	draw_string(_font, Vector2(48, 80), "高雄．前鎮周邊", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
 	draw_string(_font, Vector2(48, 124), "拖曳移動地圖，兩指縮放", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UIStyle.DIM)
+
+const KRT_RED := Color(0.89, 0.0, 0.17)
+
+func _draw_metro() -> void:
+	var n := Metro.STATIONS.size()
+	var a := w2s(Vector2(Metro.station_x(0), 0))
+	var b := w2s(Vector2(Metro.station_x(n - 1), 0))
+	var lw := clampf(18.0 * zoom, 6.0, 14.0)
+	# dark casing, then the red line, with rounded ends
+	draw_line(a, b, Color(0.05, 0.05, 0.06, 0.85), lw + 6.0)
+	draw_circle(a, (lw + 6.0) * 0.5, Color(0.05, 0.05, 0.06, 0.85))
+	draw_circle(b, (lw + 6.0) * 0.5, Color(0.05, 0.05, 0.06, 0.85))
+	draw_line(a, b, KRT_RED, lw)
+	draw_circle(a, lw * 0.5, KRT_RED)
+	draw_circle(b, lw * 0.5, KRT_RED)
+	var gap := Metro.SPACING * zoom
+	var show_names := zoom > 0.06
+	for i in n:
+		var sp := w2s(Vector2(Metro.station_x(i), 0))
+		var big := i == 5   # 美麗島, transfer to the orange line
+		var r := lw * 0.5 + (7.0 if big else 4.0)
+		draw_circle(sp, r + 2.0, Color(0.05, 0.05, 0.06, 0.85))
+		draw_circle(sp, r, Color.WHITE)
+		draw_arc(sp, r - 1.5, 0.0, TAU, 32, KRT_RED, 3.0, true)
+		if big:
+			draw_arc(sp, r - 5.5, 0.0, TAU, 32, Color(0.96, 0.6, 0.1), 3.0, true)
+		if not show_names:
+			continue
+		# keep every label on top unless they would collide
+		var up := true if gap > 230.0 else i % 2 == 0
+		var code := "R%d" % (5 + i)
+		var nm: String = Metro.STATIONS[i][0]
+		var fs := 24
+		var cw := _font.get_string_size(code, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 16.0
+		var nw := _font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var bw := cw + nw + 22.0
+		var bh := 40.0
+		var cy := sp.y - r - 14.0 - bh if up else sp.y + r + 14.0
+		var box := Rect2(Vector2(sp.x - bw * 0.5, cy), Vector2(bw, bh))
+		# a short tick from the dot to the label
+		draw_line(Vector2(sp.x, sp.y + (-r if up else r)), Vector2(sp.x, cy + (bh if up else 0.0)), Color(0.05, 0.05, 0.06, 0.85), 3.0)
+		_pill(box, Color(0.08, 0.09, 0.1, 0.92))
+		var badge := Rect2(box.position + Vector2(6, 6), Vector2(cw, bh - 12.0))
+		_pill(badge, KRT_RED)
+		draw_string(_font, badge.position + Vector2(8, 21), code, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+		draw_string(_font, Vector2(badge.end.x + 10.0, box.position.y + 29.0), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	# line name at the north-east end
+	if show_names:
+		var tag := Rect2(b + Vector2(lw + 14.0, -20.0), Vector2(132, 40))
+		_pill(tag, KRT_RED)
+		draw_string(_font, tag.position + Vector2(16, 29), "紅線 R", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+
+func _pill(r: Rect2, col: Color) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(int(r.size.y * 0.5))
+	sb.anti_aliasing = true
+	draw_style_box(sb, r)
 
 func _text(p: Vector2, t: String, sz: int, col: Color) -> void:
 	var w := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x

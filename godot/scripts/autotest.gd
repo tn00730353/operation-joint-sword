@@ -30,6 +30,7 @@ func _ready() -> void:
 		[30, _s_map, "03_全畫面地圖"],
 		[50, _s_station, "04_捷運月台"],
 		[40, _s_train_inside, "05_車廂內"],
+		[20, _s_route_strip, "05b_車廂路線圖"],
 		[20, _s_settings_bright, "06_亮度設定"],
 		[20, _s_branch, "07_選擇軍種"],
 		[70, _s_war_start, "08_戰區全景"],
@@ -114,6 +115,11 @@ func _s_station() -> void:
 func _s_doors() -> void:
 	var x := Metro.station_x(2)
 	_look(Vector3(x + 2.0, Metro.FLOOR_Y + 1.6, 4.4), Vector3(x - 1.0, Metro.FLOOR_Y + 1.2, 1.0))
+
+func _s_route_strip() -> void:
+	var m: Metro = main.get("metro")
+	var c := m.train.global_position
+	_look(c + Vector3(3.65, 1.75, 0.3), c + Vector3(3.65, 2.14, -1.4))
 
 func _s_train_inside() -> void:
 	var m: Metro = main.get("metro")

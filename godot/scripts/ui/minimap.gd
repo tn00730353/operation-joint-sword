@@ -65,12 +65,13 @@ func _draw() -> void:
 	var ma := world_to_map(Vector3(Metro.station_x(0) - 120.0, 0, 0))
 	var mb := world_to_map(Vector3(Metro.station_x(Metro.STATIONS.size() - 1) + 120.0, 0, 0))
 	if Geometry2D.get_closest_point_to_segment(c, ma, mb).distance_to(c) < RADIUS:
-		draw_line(ma, mb, Color(0.95, 0.45, 0.15, 0.9), 5.0)
+		draw_line(ma, mb, Color(0.05, 0.05, 0.06, 0.8), 8.0)
+		draw_line(ma, mb, Color(0.89, 0.0, 0.17), 5.0)
 	for i in Metro.STATIONS.size():
 		var sm := world_to_map(Vector3(Metro.station_x(i), 0, 0))
 		if sm.distance_to(c) < RADIUS - 6:
 			draw_circle(sm, 7.0, Color(1, 1, 1, 0.95))
-			draw_circle(sm, 4.0, Color(0.95, 0.45, 0.15, 1.0))
+			draw_circle(sm, 4.0, Color(0.89, 0.0, 0.17))
 	# enemies
 	var t := Time.get_ticks_msec() * 0.004
 	for i in enemies.size():

@@ -396,6 +396,7 @@ func _build_train() -> void:
 	emi.mesh = emm
 	emi.material_override = U.emissive(Color(1, 0.97, 0.92), 3.0)
 	train.add_child(emi)
+	_build_route_strips()
 	for c in CARS:
 		var l := OmniLight3D.new()
 		l.position = Vector3((c - 1) * (CAR_L + CAR_GAP), 2.0, 0)
@@ -403,6 +404,36 @@ func _build_train() -> void:
 		l.light_energy = 1.6
 		l.omni_range = 13.0
 		train.add_child(l)
+
+var strip: RouteStrip
+
+func _build_route_strips() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1600, 200)
+	vp.disable_3d = true
+	vp.transparent_bg = false
+	vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	add_child(vp)
+	strip = RouteStrip.new()
+	strip.size = Vector2(1600, 200)
+	vp.add_child(strip)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_texture = vp.get_texture()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.6, 0.325)
+	var hw := CAR_W * 0.5
+	for c in CARS:
+		var cx := (c - 1) * (CAR_L + CAR_GAP)
+		for off: float in [-3.65, 3.65]:
+			for side: float in [-1.0, 1.0]:
+				var m := MeshInstance3D.new()
+				m.mesh = q
+				m.material_override = mat
+				m.position = Vector3(cx + off, 2.14, side * (hw - 0.05))
+				m.rotation.y = PI if side > 0.0 else 0.0
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				train.add_child(m)
 
 func _place_train() -> void:
 	train.global_transform = Transform3D(Basis.IDENTITY, Vector3(s, FLOOR_Y, 0))
@@ -453,6 +484,10 @@ func _physics_process(dt: float) -> void:
 	for cs in door_shapes:
 		cs.disabled = doors_open > 0.6
 	_update_boards()
+	if strip:
+		strip.at = at
+		strip.dir = dir
+		strip.running = state == "run"
 
 func _process(dt: float) -> void:
 	if player == null:
@@ -492,6 +527,7 @@ func _near_player() -> bool:
 func _say(t: String) -> void:
 	if _near_player():
 		announce.emit(t)
+		Voice.speak("捷運廣播", t, false)
 
 func is_inside(p: Vector3) -> bool:
 	var lp := train.global_transform.affine_inverse() * p
