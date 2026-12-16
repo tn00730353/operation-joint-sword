@@ -12,6 +12,8 @@ var moon: DirectionalLight3D
 var rain: GPUParticles3D
 var splash: GPUParticles3D
 var ground: MeshInstance3D
+var real := false
+var floor_body: StaticBody3D
 var sea: MeshInstance3D
 var far_sea: MeshInstance3D
 var lights: Array[OmniLight3D] = []
@@ -94,7 +96,7 @@ func _ready() -> void:
 	gm.set_shader_parameter("coast_x", City.COAST_X)
 	ground.material_override = gm
 	add_child(ground)
-	var floor_body := StaticBody3D.new()
+	floor_body = StaticBody3D.new()
 	var fc := CollisionShape3D.new()
 	fc.shape = WorldBoundaryShape3D.new()
 	floor_body.add_child(fc)
@@ -211,6 +213,13 @@ func set_rain(a: float) -> void:
 	rain.emitting = d > 0.01
 	splash.emitting = d > 0.01
 
+func set_real(on: bool) -> void:
+	real = on
+	if floor_body:
+		floor_body.position.y = -40.0 if on else 0.0
+	ground.visible = not on
+
+
 func _process(dt: float) -> void:
 	if target == null:
 		return
@@ -219,9 +228,16 @@ func _process(dt: float) -> void:
 	var cp := cam.global_position if cam else p
 	rain.global_position = cp + Vector3(0, 18, 0)
 	splash.global_position = Vector3(cp.x, 0.05, cp.z)
-	ground.global_position = Vector3(snappedf(p.x, City.BLOCK), 0, snappedf(p.z, City.BLOCK))
-	sea.global_position.z = snappedf(p.z, 200.0)
-	far_sea.global_position.z = snappedf(p.z, 200.0)
+	if real:
+		ground.visible = false
+		sea.global_position = Vector3(snappedf(cp.x, 50.0), -0.6, snappedf(cp.z, 50.0))
+		far_sea.global_position = Vector3(snappedf(cp.x, 400.0), -1.2, snappedf(cp.z, 400.0))
+		if TWWorld.active():
+			TWWorld.inst.set_wetness(clampf(rain_amount, 0.0, 1.0))
+	else:
+		ground.global_position = Vector3(snappedf(p.x, City.BLOCK), 0, snappedf(p.z, City.BLOCK))
+		sea.global_position.z = snappedf(p.z, 200.0)
+		far_sea.global_position.z = snappedf(p.z, 200.0)
 	# lightning
 	_next_strike -= dt
 	if _next_strike <= 0.0:
@@ -251,10 +267,10 @@ func _process(dt: float) -> void:
 	env.fog_density = 0.0038 * float(Settings.get_v("fog")) * lerpf(1.0, 0.35, d) * fog_scale
 	# pool of real lights placed on the street lamps nearest the camera
 	_light_t -= dt
-	if _light_t <= 0.0 and city:
+	if _light_t <= 0.0 and (city or TWWorld.active()):
 		_light_t = 0.35
 		var n := clampi(int(Settings.get_v("lamp_lights")), 0, lights.size())
-		var near := city.lamps_near(cp, n)
+		var near := TWWorld.inst.lamps_near(cp, n) if real and TWWorld.active() else city.lamps_near(cp, n)
 		for i in lights.size():
 			if i < near.size():
 				lights[i].global_position = near[i]

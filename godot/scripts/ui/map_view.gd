@@ -85,7 +85,7 @@ func _gui_input(e: InputEvent) -> void:
 			var ps2: Array = _touches.values()
 			var dist := (ps2[0] as Vector2).distance_to(ps2[1])
 			if _pinch0 > 1.0:
-				zoom = clampf(_zoom0 * dist / _pinch0, 0.04, 3.0)
+				zoom = clampf(_zoom0 * dist / _pinch0, 0.0015 if _real() else 0.04, 3.0)
 		else:
 			center -= d.relative / zoom
 		accept_event()
@@ -102,7 +102,7 @@ func _gui_input(e: InputEvent) -> void:
 
 func _zoom_at(p: Vector2, k: float) -> void:
 	var w := s2w(p)
-	zoom = clampf(zoom * k, 0.04, 3.0)
+	zoom = clampf(zoom * k, 0.0015 if _real() else 0.04, 3.0)
 	center = w - (p - size * 0.5) / zoom
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -110,7 +110,74 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		close()
 		get_viewport().set_input_as_handled()
 
+var _rl: Array = []
+var _rl_key := ""
+
+func _real() -> bool:
+	return TWWorld.active() and TWWorld.inst.visible
+
+func _draw_real() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.17, 0.18, 0.18))
+	TWData.load_overview()
+	var o := Vector2(TWWorld.ox, TWWorld.oz)
+	var rail_cols := [Color(0.25, 0.5, 0.95), Color(0.98, 0.55, 0.12), KRT_RED, Color(0.3, 0.78, 0.38)]
+	var rect := Rect2(Vector2(-60, -60), size + Vector2(120, 120))
+	# far view: island outline, highways and rail lines from the overview
+	for it: Array in TWData.overview:
+		var kind := int(it[0])
+		var pts: PackedVector2Array = it[2]
+		var col := Color(0.55, 0.75, 0.95, 0.9)
+		var w := 3.0
+		if kind == 0:
+			if zoom > 0.05:
+				continue
+			col = Color(0.85, 0.72, 0.4, 0.85)
+			w = 2.0
+		elif kind == 1:
+			col = rail_cols[clampi(int(it[1]), 0, 3)]
+			w = 4.0
+		_poly_s(pts, -o, col, w, rect)
+	# near view: every street in the loaded tiles
+	if zoom > 0.03 and player:
+		var key := "%d_%d_%.0f_%.0f_%d" % [int(player.global_position.x / 400.0), int(player.global_position.z / 400.0), TWWorld.ox, TWWorld.oz, TWWorld.inst.tiles.size()]
+		if key != _rl_key:
+			_rl_key = key
+			_rl = TWWorld.inst.lines_near(player.global_position, 3000.0)
+		for pass_i in 2:
+			for l: Array in _rl:
+				var c := int(l[0])
+				var pts2: PackedVector2Array = l[2]
+				if c < 0:
+					if pass_i == 1:
+						_poly_s(pts2, Vector2.ZERO, Color(0.02, 0.02, 0.03), 7.0, rect)
+						_poly_s(pts2, Vector2.ZERO, rail_cols[clampi(int(l[1]), 0, 3)], 4.0, rect)
+				elif pass_i == 0:
+					var w2 := maxf(1.2, TWMesh.road_half(c, int(l[1])) * 2.0 * zoom)
+					var col2 := Color(0.86, 0.74, 0.42) if c <= 1 else (Color(0.62, 0.63, 0.64) if c <= 3 else Color(0.44, 0.45, 0.46))
+					_poly_s(pts2, Vector2.ZERO, col2, w2, rect)
+	# place names
+	var max_rank := 0 if zoom < 0.004 else (1 if zoom < 0.02 else (2 if zoom < 0.08 else 4))
+	for pl: Array in TWData.places:
+		if int(pl[0]) > max_rank:
+			continue
+		var sp := w2s(Vector2(float(pl[2]) - TWWorld.ox, float(pl[3]) - TWWorld.oz))
+		if not rect.has_point(sp):
+			continue
+		_text(sp, String(pl[1]), [34, 30, 26, 22, 20][clampi(int(pl[0]), 0, 4)], Color(0.92, 0.94, 0.96, 0.9))
+
+func _poly_s(pts: PackedVector2Array, off: Vector2, col: Color, w: float, rect: Rect2) -> void:
+	var prev := w2s(pts[0] + off)
+	for i in range(1, pts.size()):
+		var cur := w2s(pts[i] + off)
+		if rect.has_point(prev) or rect.has_point(cur):
+			draw_line(prev, cur, col, w, w > 2.5)
+		prev = cur
+
 func _draw() -> void:
+	if _real():
+		_draw_real()
+		_draw_me_and_scale("台灣．" + TWData.place_near(TWWorld.gx(player.global_position), TWWorld.gz(player.global_position), 2) if player else "台灣")
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.16, 0.17, 0.17))
 	var tl := s2w(Vector2.ZERO)
 	var br := s2w(size)
@@ -143,6 +210,9 @@ func _draw() -> void:
 	_draw_metro()
 	for pl: Array in PLACES:
 		_text(w2s(pl[1]), pl[0], 30 if pl[0] == "台灣海峽" else 26, Color(0.85, 0.9, 0.95, 0.85))
+	_draw_me_and_scale("高雄．前鎮周邊")
+
+func _draw_me_and_scale(title: String) -> void:
 	# you
 	if player:
 		var pp := w2s(Vector2(player.global_position.x, player.global_position.z))
@@ -155,12 +225,17 @@ func _draw() -> void:
 	draw_circle(nc, 40.0, Color(0, 0, 0, 0.55))
 	draw_colored_polygon(PackedVector2Array([nc + Vector2(0, -32), nc + Vector2(10, 0), nc + Vector2(-10, 0)]), UIStyle.ACCENT)
 	_text(nc + Vector2(0, 12), "北", 24, Color.WHITE)
-	var m := 500.0 if zoom < 0.3 else 100.0
+	var m := 100.0
+	for cand: float in [100000.0, 50000.0, 20000.0, 10000.0, 5000.0, 2000.0, 1000.0, 500.0, 200.0, 100.0]:
+		if cand * zoom < 260.0:
+			m = cand
+			break
 	var sl := m * zoom
 	var s0 := Vector2(160, size.y - 70)
 	draw_line(s0, s0 + Vector2(sl, 0), Color.WHITE, 4.0)
-	draw_string(_font, s0 + Vector2(sl + 12, 10), "%d 公尺" % int(m), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
-	draw_string(_font, Vector2(48, 80), "高雄．前鎮周邊", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
+	var unit := "%d 公里" % int(m / 1000.0) if m >= 1000.0 else "%d 公尺" % int(m)
+	draw_string(_font, s0 + Vector2(sl + 12, 10), unit, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+	draw_string(_font, Vector2(48, 80), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
 	draw_string(_font, Vector2(48, 124), "拖曳移動地圖，兩指縮放", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UIStyle.DIM)
 
 const KRT_RED := Color(0.89, 0.0, 0.17)

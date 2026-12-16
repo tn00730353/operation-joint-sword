@@ -38,34 +38,55 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	_t -= dt
-	if _t > 0.0 or city == null or target == null:
+	var real := TWWorld.active() and TWWorld.inst.visible
+	if _t > 0.0 or (city == null and not real) or target == null:
 		return
 	_t = 0.4
 	var p := target.global_position
 	if not current.is_empty():
-		if not is_instance_valid(current.get("mm")):
+		if (current.get("kind") == "tw") != real or (current.get("kind") != "tw" and not is_instance_valid(current.get("mm"))):
+			_restore()
 			current = {}
 			if node:
 				node.queue_free()
 				node = null
 		else:
-			var pos: Vector3 = current["pos"]
-			var sz: Vector3 = current["size"]
-			var inside := absf(p.x - pos.x) < sz.x * 0.5 + 3.0 and absf(p.z - pos.z) < sz.z * 0.5 + 3.0
-			if inside:
+			if inside(current, p, 3.0, false):
 				return
-	var near := city.buildings_near(p, 14.0)
+	var near := TWWorld.inst.buildings_near(p, 14.0) if real else city.buildings_near(p, 14.0)
 	if near.is_empty():
 		return
 	var best: Dictionary = near[0]
-	if not current.is_empty() and best.get("i") == current.get("i") and best.get("mm") == current.get("mm"):
+	if not current.is_empty() and best.get("kind") == "tw" and best.get("id") == current.get("id"):
+		return
+	if not current.is_empty() and best.get("kind") != "tw" and best.get("i") == current.get("i") and best.get("mm") == current.get("mm"):
 		return
 	open_building(best)
+
+## Is p inside the building's footprint (plus margin), and below its roof when check_h.
+static func inside(rec: Dictionary, p: Vector3, margin: float, check_h: bool) -> bool:
+	if rec.is_empty():
+		return false
+	var pos: Vector3 = rec["pos"]
+	var sz: Vector3 = rec["size"]
+	var d := p - pos
+	var lx := d.x
+	var lz := d.z
+	if rec.get("kind") == "tw":
+		var yaw: float = rec["tw_yaw"]
+		lx = d.x * cos(yaw) + d.z * sin(yaw)
+		lz = -d.x * sin(yaw) + d.z * cos(yaw)
+	if check_h and p.y > sz.y:
+		return false
+	return absf(lx) < sz.x * 0.5 + margin and absf(lz) < sz.z * 0.5 + margin
 
 func _restore() -> void:
 	if current.is_empty():
 		return
-	if is_instance_valid(current.get("mm")):
+	if current.get("kind") == "tw":
+		if TWWorld.inst and is_instance_valid(TWWorld.inst):
+			TWWorld.inst.unhide()
+	elif is_instance_valid(current.get("mm")):
 		var mm: MultiMesh = current["mm"]
 		var sz: Vector3 = current["size"]
 		var pos: Vector3 = current["pos"]
@@ -81,9 +102,12 @@ func _restore() -> void:
 func open_building(rec: Dictionary) -> void:
 	_restore()
 	current = rec
-	var mm: MultiMesh = rec["mm"]
-	mm.set_instance_transform(int(rec["i"]), Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), Vector3(0, -800, 0)))
-	(rec["cs"] as CollisionShape3D).disabled = true
+	if rec.get("kind") == "tw":
+		TWWorld.inst.hide_building(rec)
+	else:
+		var mm: MultiMesh = rec["mm"]
+		mm.set_instance_transform(int(rec["i"]), Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), Vector3(0, -800, 0)))
+		(rec["cs"] as CollisionShape3D).disabled = true
 	node = _build(rec)
 	add_child(node)
 
@@ -149,7 +173,7 @@ func _build(rec: Dictionary) -> Node3D:
 		W = size.z
 		D = size.x
 	root.position = pos
-	root.rotation.y = yaw
+	root.rotation.y = yaw - float(rec.get("tw_yaw", 0.0))
 	var tall := size.y >= 40.0
 	var floors := clampi(int(size.y / FLOOR_H), 2, 3 if tall else 8)
 	var shell_h := floors * FLOOR_H

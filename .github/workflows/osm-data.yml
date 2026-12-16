@@ -36,14 +36,21 @@ jobs:
           mkdir -p logs
           python3 ci/osm_tiles.py ~/osm/taiwan.osm.pbf ~/tw ~/osm/land.geojson 2>&1 | tee logs/osm.log
           du -sh ~/tw; ls ~/tw | wc -l
+      - name: Keep the tiles for the game build
+        uses: actions/cache/save@v4
+        with:
+          path: ~/tw
+          key: tw-data-${{ github.run_id }}
       - name: Preview
         run: |
           python3 ci/osm_preview.py ~/tw preview 2>&1 | tee -a logs/osm.log
           cp ~/tw/services.json ~/tw/meta.json preview/
+          mkdir -p data && tar -C ~ -czf data/tw.tgz tw && split -b 90m data/tw.tgz data/tw.tgz.part- && rm data/tw.tgz
+          ls -la data
           du -sh ~/tw >> logs/osm.log
       - name: Publish preview
         run: |
-          mkdir -p /tmp/out && cp -r preview logs /tmp/out/
+          mkdir -p /tmp/out && cp -r preview logs data /tmp/out/
           cd /tmp/out
           git init -q -b osm-preview
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"

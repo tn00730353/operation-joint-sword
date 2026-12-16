@@ -30,6 +30,7 @@ var _tree_trunk: CylinderMesh
 var _tree_top: SphereMesh
 var _leaf_mat: StandardMaterial3D
 var _last_center := Vector2i(999999, 999999)
+var enabled := true
 
 func _ready() -> void:
 	_box = BoxMesh.new()
@@ -78,10 +79,11 @@ func _ready() -> void:
 	_tree_top.rings = 5
 	_leaf_mat = U.mat(Color(0.06, 0.13, 0.07), 0.8)
 	_tree_top.material = _leaf_mat
-	_make_harbour()
+	if enabled:
+		_make_harbour()
 
 func _process(_dt: float) -> void:
-	if target == null:
+	if target == null or not enabled:
 		return
 	var c := Vector2i(floori(target.global_position.x / CHUNK), floori(target.global_position.z / CHUNK))
 	if c != _last_center:
@@ -119,7 +121,7 @@ func _refresh(c: Vector2i) -> void:
 			chunks.erase(k)
 
 func build_all_now() -> void:
-	if target == null:
+	if target == null or not enabled:
 		return
 	_refresh(Vector2i(floori(target.global_position.x / CHUNK), floori(target.global_position.z / CHUNK)))
 	while not _queue.is_empty():

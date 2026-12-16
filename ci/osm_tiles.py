@@ -93,7 +93,7 @@ class H(osmium.SimpleHandler):
                 k = 2
             elif rw == "light_rail":
                 k = 3
-            elif t.get("highspeed") == "yes" or "高鐵" in name or "高速鐵路" in name:
+            elif t.get("highspeed") == "yes" or "高鐵" in name or "高速鐵路" in name or "高速鐵路" in t.get("operator", "") or "高鐵" in t.get("operator", ""):
                 k = 1
             else:
                 k = 0
@@ -329,58 +329,112 @@ open(os.path.join(OUT, "overview.bin"), "wb").write(ov)
 print("overview items", len(items), "bytes", len(ov), flush=True)
 
 # ---------------------------------------------------------------- rail graph and services
+# Double track lines only join at crossovers, so crossovers and sidings stay in the graph,
+# just made dearer, and loose way ends are tied to nearby track of the same kind.
 graph = {k: collections.defaultdict(list) for k in range(4)}
 coords = {}
 level = {}
+ends = {k: [] for k in range(4)}
 for k_, name, svc, pts, refs, bridge, tunnel in h.rails:
-    if svc < 0:
-        continue
     lv = 1 if bridge else (-1 if tunnel else 0)
+    cost = 1.0 if svc >= 0 else 3.0
     for i in range(len(refs)):
         coords[refs[i]] = proj(*pts[i])
-        if lv != 0 or refs[i] not in level:
+        if svc >= 0 and (lv != 0 or refs[i] not in level):
+            level[refs[i]] = lv
+        elif refs[i] not in level:
             level[refs[i]] = lv
     for i in range(1, len(refs)):
-        a, b = refs[i - 1], refs[i]
-        d = math.hypot(coords[a][0] - coords[b][0], coords[a][1] - coords[b][1])
-        graph[k_][a].append((b, d))
-        graph[k_][b].append((a, d))
+        a_, b_ = refs[i - 1], refs[i]
+        d = math.hypot(coords[a_][0] - coords[b_][0], coords[a_][1] - coords[b_][1]) * cost
+        graph[k_][a_].append((b_, d))
+        graph[k_][b_].append((a_, d))
+    ends[k_].append(refs[0])
+    ends[k_].append(refs[-1])
 
-def nearest(kind, x, z, lim=400.0):
-    best, bd = None, lim
-    for n in graph[kind]:
+CELL = 250.0
+grid = {k: collections.defaultdict(list) for k in range(4)}
+for k_ in range(4):
+    for n in graph[k_]:
         cx, cz = coords[n]
-        d = abs(cx - x) + abs(cz - z)
-        if d < bd:
-            best, bd = n, d
-    return best
+        grid[k_][(int(cx // CELL), int(cz // CELL))].append(n)
 
-def path(kind, a, b):
-    dist = {a: 0.0}
+def near_nodes(kind, x, z, r):
+    out = []
+    gx, gz = int(x // CELL), int(z // CELL)
+    rr = int(r // CELL) + 1
+    for i in range(gx - rr, gx + rr + 1):
+        for j in range(gz - rr, gz + rr + 1):
+            for n in grid[kind].get((i, j), ()):
+                cx, cz = coords[n]
+                d = math.hypot(cx - x, cz - z)
+                if d <= r:
+                    out.append((d, n))
+    out.sort()
+    return out
+
+links = 0
+for k_ in range(4):
+    for e in ends[k_]:
+        ex, ez = coords[e]
+        nb = set(v for v, _ in graph[k_][e])
+        for d, n in near_nodes(k_, ex, ez, 30.0):
+            if n == e or n in nb:
+                continue
+            w = d * 1.5 + 5.0
+            graph[k_][e].append((n, w))
+            graph[k_][n].append((e, w))
+            links += 1
+            break
+print("rail graph", {k: len(graph[k]) for k in range(4)}, "joins", links, flush=True)
+
+def leg(kind, sources, targets):
+    # Dijkstra from any source to the closest of the targets
+    tset = set(targets)
+    dist = {}
     prev = {}
-    pq = [(0.0, a)]
+    pq = []
+    for s0 in sources:
+        dist[s0] = 0.0
+        pq.append((0.0, s0))
+    heapq.heapify(pq)
+    hit = None
     while pq:
         d, u = heapq.heappop(pq)
-        if u == b:
-            break
         if d > dist.get(u, 1e18):
             continue
+        if u in tset:
+            hit = u
+            break
+        if d > 400000.0:
+            break
         for v, w in graph[kind][u]:
             nd = d + w
             if nd < dist.get(v, 1e18):
                 dist[v] = nd
                 prev[v] = u
                 heapq.heappush(pq, (nd, v))
-    if b not in dist:
+    if hit is None:
         return None
-    out = [b]
-    while out[-1] != a:
+    out = [hit]
+    while out[-1] in prev:
         out.append(prev[out[-1]])
     return out[::-1]
 
 by_name = collections.defaultdict(list)
 for kind, name, lat, lon in h.stations:
     by_name[(kind, norm(name))].append(proj(lat, lon))
+
+def station_pts(kind, s):
+    key = norm(s)
+    for k2 in ([kind] + [k for k in range(4) if k != kind]):
+        if by_name.get((k2, key)):
+            return by_name[(k2, key)]
+    # renamed or decorated names, such as 左營(舊城)
+    for (k2, nm), v in by_name.items():
+        if k2 == kind and (nm.startswith(key) or (key in nm and len(nm) <= len(key) + 4)):
+            return v
+    return None
 
 SERVICES = [
     {"id": "thsr", "kind": 1, "name": "台灣高鐵", "train": "700T", "vmax": 83.0,
@@ -399,18 +453,20 @@ for sv in SERVICES:
     k_ = sv["kind"]
     found = []
     for s in sv["stops"]:
-        cand = by_name.get((k_, norm(s)))
-        if not cand and k_ == 1:
-            cand = by_name.get((0, norm(s)))
-        if not cand:
+        pts_ = station_pts(k_, s)
+        if not pts_:
             print("  missing stop", sv["id"], s)
             continue
-        x, z = cand[0]
-        n = nearest(k_, x, z)
-        if n is None:
+        cands = []
+        for (x, z) in pts_:
+            nn = near_nodes(k_, x, z, 700.0)
+            if nn:
+                lim = nn[0][0] + 40.0
+                cands += [n for d, n in nn if d <= lim][:80]
+        if not cands:
             print("  stop off the line", sv["id"], s)
             continue
-        found.append((s, n, x, z))
+        found.append((s, cands, pts_[0][0], pts_[0][1]))
     if len(found) < 2:
         print("skip service", sv["id"])
         continue
@@ -419,22 +475,39 @@ for sv in SERVICES:
     stops = []
     acc = 0.0
     ok = True
-    for i, (s, n, x, z) in enumerate(found):
+    cur = None
+    for i, (s, cands, x, z) in enumerate(found):
         if i == 0:
-            line.append(coords[n])
-            lev.append(level.get(n, 0))
-            stops.append({"name": s, "d": 0.0})
             continue
-        p = path(k_, found[i - 1][1], n)
-        if not p:
-            print("  no path", sv["id"], found[i - 1][0], "->", s)
+        src = [cur] if cur is not None else found[0][1]
+        p = leg(k_, src, cands)
+        px, pz = found[i - 1][2], found[i - 1][3]
+        straight = math.hypot(x - px, z - pz)
+        plen = 0.0
+        if p:
+            for j in range(1, len(p)):
+                plen += math.hypot(coords[p[j]][0] - coords[p[j - 1]][0], coords[p[j]][1] - coords[p[j - 1]][1])
+        if not p or plen > straight * 2.2 + 1500.0:
+            print("  bad leg", sv["id"], found[i - 1][0], "->", s, "path km", round(plen / 1000, 1) if p else None, "straight km", round(straight / 1000, 1))
             ok = False
-            continue
-        for node in p[1:]:
-            c = coords[node]
+            a0 = coords[cur] if cur is not None else (px, pz)
+            b0 = coords[cands[0]]
+            nseg = max(1, int(math.hypot(b0[0] - a0[0], b0[1] - a0[1]) // 50.0))
+            pts_line = [(a0[0] + (b0[0] - a0[0]) * t / nseg, a0[1] + (b0[1] - a0[1]) * t / nseg) for t in range(nseg + 1)]
+            levs = [0] * len(pts_line)
+            cur = cands[0]
+        else:
+            pts_line = [coords[n] for n in p]
+            levs = [level.get(n, 0) for n in p]
+            cur = p[-1]
+        if not line:
+            line.append(pts_line[0])
+            lev.append(levs[0])
+            stops.append({"name": found[0][0], "d": 0.0})
+        for c, lv in zip(pts_line[1:], levs[1:]):
             acc += math.hypot(c[0] - line[-1][0], c[1] - line[-1][1])
             line.append(c)
-            lev.append(level.get(node, 0))
+            lev.append(lv)
         stops.append({"name": s, "d": round(acc, 1)})
     # height profile: viaducts, ground and tunnels, eased with ramps
     up = 14.0 if k_ == 1 else 10.0

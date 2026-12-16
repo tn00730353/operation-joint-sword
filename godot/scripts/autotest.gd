@@ -31,6 +31,12 @@ func _ready() -> void:
 		[50, _s_station, "04_捷運月台"],
 		[40, _s_train_inside, "05_車廂內"],
 		[20, _s_route_strip, "05b_車廂路線圖"],
+		[90, _s_real_street, "05c_真實街道"],
+		[40, _s_real_aerial, "05d_真實街區空拍"],
+		[30, _s_real_map, "05e_真實地圖"],
+		[60, _s_real_platform, "05f_真實車站月台"],
+		[40, _s_real_ride, "05g_搭乘列車"],
+		[40, _s_real_skip, "05h_快轉到下一站"],
 		[20, _s_settings_bright, "06_亮度設定"],
 		[20, _s_branch, "07_選擇軍種"],
 		[70, _s_war_start, "08_戰區全景"],
@@ -43,6 +49,14 @@ func _ready() -> void:
 		[60, _s_night, "15_夜間劇情"],
 		[50, _s_next_day, "16_隔天新聞"],
 	]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			var keep := a.substr(7).split(",")
+			steps = steps.filter(func(st: Array) -> bool:
+				for k in keep:
+					if String(st[2]).begins_with(k):
+						return true
+				return false)
 	print("[autotest] start, shots -> ", dir)
 
 func _process(_dt: float) -> void:
@@ -86,11 +100,83 @@ func _player_cam() -> void:
 	p.cam.make_current()
 
 func _s_street() -> void:
+	Settings.set_v("world", 1)
 	main.call("enter_peace")
 	Settings.set_v("time_of_day", 1)
 	(main.get("weather") as Weather).day = 1.0
 	(main.get("city") as City).build_all_now()
 	_player_cam()
+
+func _s_real_street() -> void:
+	if main.get("tw") == null:
+		print("[autotest] no Taiwan map data in this build")
+		return
+	Settings.set_v("world", 0)
+	main.call("enter_peace")
+	(main.get("weather") as Weather).day = 1.0
+	_player_cam()
+	var p: Player = main.get("player")
+	print("[autotest] real spawn ", p.global_position, " place=", (main.get("hud") as HUD).place_label.text)
+
+func _s_real_aerial() -> void:
+	var p: Player = main.get("player")
+	var at := p.global_position
+	_look(at + Vector3(-160, 140, 200), at)
+
+func _s_real_map() -> void:
+	_player_cam()
+	var h = main.get("hud")
+	if h and h.has_method("open_map"):
+		h.call("open_map")
+
+func _s_real_platform() -> void:
+	var h = main.get("hud")
+	if h and h.map_view and h.map_view.visible:
+		h.map_view.close()
+	var rail: Rail = main.get("rail")
+	if rail == null:
+		return
+	rail._update_stations()
+	if rail.stations.is_empty():
+		print("[autotest] no stations near")
+		return
+	var key: String = rail.stations.keys()[0]
+	var st: Node3D = rail.stations[key]
+	rail.go_in({"node": st, "line": st.get_meta("line"), "stop": st.get_meta("stop")})
+	rail._call_train(rail.platform_at((main.get("player") as Player).global_position))
+	var L: Dictionary = rail.cur
+	rail.d = float(L["stops"][rail.at]["d"])
+	rail.v = 0.0
+	rail.state = "dwell"
+	rail.timer = 25.0
+	rail.car.doors_open = 1.0
+	rail._place(true)
+	_player_cam()
+	print("[autotest] platform ", (main.get("hud") as HUD).place_label.text, " stations=", rail.stations.size())
+
+func _s_real_ride() -> void:
+	var rail: Rail = main.get("rail")
+	if rail == null or rail.car == null:
+		return
+	var p: Player = main.get("player")
+	p.global_position = rail.car.train.global_transform * Vector3(-3.0, 0.1, 0.2)
+	var seat := rail.nearest_seat(p.global_position)
+	if seat:
+		p.sit_on(seat)
+	rail.timer = 0.01
+	rail.car.doors_open = 0.0
+	var c := rail.car.train.global_transform
+	_look(c * Vector3(-10.5, 1.65, -0.5), c * Vector3(0.0, 1.2, 0.4))
+
+func _s_real_skip() -> void:
+	var rail: Rail = main.get("rail")
+	if rail == null or rail.car == null:
+		return
+	print("[autotest] ride state=", rail.state, " aboard=", rail.aboard, " at=", rail.at)
+	rail.skip_ahead()
+	var c := rail.car.train.global_transform
+	_look(c * Vector3(3.65, 1.95, -0.45), c * Vector3(3.65, 2.12, -1.4))
+	print("[autotest] after skip d=", rail.d, " place=", (main.get("hud") as HUD).place_label.text)
 
 func _s_aerial() -> void:
 	var p: Player = main.get("player")

@@ -19,7 +19,44 @@ func _process(dt: float) -> void:
 		people.pop_back().queue_free()
 	var p := target.global_position
 	var cam := get_viewport().get_camera_3d()
+	var real := TWWorld.active() and TWWorld.inst.visible
+	var placed := 0
 	for h in people:
+		if real != h.has_meta("path"):
+			if placed < 3:
+				placed += 1
+				_place(h, true)
+			continue
+		if real:
+			var pts: PackedVector2Array = h.get_meta("path")
+			if pts.size() < 2:
+				if placed < 3:
+					placed += 1
+					_place(h, true)
+				continue
+			var seg: int = h.get_meta("seg")
+			var t: float = float(h.get_meta("t")) + float(h.get_meta("v")) * (3.1 if panic else 1.0) * dt
+			while seg < pts.size() - 1 and t > pts[seg].distance_to(pts[seg + 1]):
+				t -= pts[seg].distance_to(pts[seg + 1])
+				seg += 1
+			if seg >= pts.size() - 1:
+				h.set_meta("path", PackedVector2Array())
+				continue
+			h.set_meta("seg", seg)
+			h.set_meta("t", t)
+			var pose := Traffic.path_pose(pts, seg, t, float(h.get_meta("off")))
+			var pos: Vector3 = pose[0]
+			var f: Vector3 = pose[1]
+			h.speed = float(h.get_meta("v")) * (3.1 if panic else 1.0)
+			h.global_position = pos
+			h.look_at(pos + f, Vector3.UP)
+			var fl := Vector3(pos.x - p.x, 0, pos.z - p.z)
+			if fl.length() > RANGE:
+				h.set_meta("path", PackedVector2Array())
+				continue
+			if cam == null or fl.length() < 60.0:
+				h.animate(dt)
+			continue
 		var dir: Vector3 = h.get_meta("dir")
 		var v: float = h.get_meta("v") * (3.1 if panic else 1.0)
 		h.speed = v
@@ -31,6 +68,13 @@ func _process(dt: float) -> void:
 		# only animate people the camera can plausibly see
 		if cam == null or flat.length() < 60.0:
 			h.animate(dt)
+
+## Puts everyone somewhere new (after the world moved or changed).
+func reset() -> void:
+	if target == null:
+		return
+	for h in people:
+		_place(h, true)
 
 func _make() -> Human:
 	var h := Human.new()
@@ -52,6 +96,28 @@ func _make() -> Human:
 
 func _place(h: Human, near: bool) -> void:
 	var p := target.global_position
+	if TWWorld.active() and TWWorld.inst.visible:
+		var r: Array = TWWorld.inst.random_road(p, RANGE * 0.8, false)
+		var pts := PackedVector2Array()
+		if not r.is_empty():
+			pts = r[2]
+		h.set_meta("path", pts)
+		if pts.size() < 2:
+			h.global_position = Vector3(p.x, -50.0, p.z)
+			return
+		if randf() < 0.5:
+			pts.reverse()
+			h.set_meta("path", pts)
+		var hw := TWMesh.road_half(int(r[0]), int(r[1]))
+		h.set_meta("seg", randi() % (pts.size() - 1))
+		h.set_meta("t", randf() * pts[h.get_meta("seg")].distance_to(pts[int(h.get_meta("seg")) + 1]))
+		h.set_meta("off", hw + randf_range(1.0, 2.4))
+		h.set_meta("v", randf_range(1.0, 1.55))
+		var pose := Traffic.path_pose(pts, h.get_meta("seg"), h.get_meta("t"), h.get_meta("off"))
+		h.global_position = pose[0]
+		return
+	if h.has_meta("path"):
+		h.remove_meta("path")
 	var axis := randi() % 2
 	var side := 1.0 if randf() < 0.5 else -1.0
 	var off := (City.ROAD_W * 0.5 + randf_range(1.0, City.WALK_W - 0.6)) * side

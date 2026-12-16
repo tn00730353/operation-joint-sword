@@ -11,3 +11,4 @@ godot/android/
 build/
 *.import
 godot/data/tw/
+ci/__pycache__/

@@ -3,6 +3,7 @@ name: Build Operation Joint Sword (Godot)
 on:
   push:
     branches: [ "main" ]
+    paths-ignore: [ "ci/osm_tiles.py", "ci/osm_preview.py", ".github/workflows/osm-data.yml" ]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +22,22 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restore Taiwan map data (made by the map data workflow)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/tw
+          key: tw-data-latest
+          restore-keys: tw-data-
+
+      - name: Put map data into the game
+        run: |
+          if [ -f ~/tw/meta.json ]; then
+            mkdir -p godot/data/tw && cp -r ~/tw/. godot/data/tw/
+            du -sh godot/data/tw; ls godot/data/tw | wc -l
+          else
+            echo "::warning::no Taiwan map data cached yet; this build only has the harbour city"
+          fi
 
       - uses: actions/setup-java@v4
         with:

@@ -22,6 +22,11 @@ const VMAX := 22.0
 const ACC := 1.0
 
 var player: Player
+## A train only, driven from outside (the real Taiwan railways use this), with no line or stations of its own.
+var detached := false
+var body_col := Color(0.78, 0.79, 0.8)
+var stripe_col := Color(0.88, 0.32, 0.12)
+var vmax := VMAX
 var sound: Sound
 var train: AnimatableBody3D
 var s := 0.0
@@ -53,12 +58,14 @@ func _ready() -> void:
 	_glass.metallic = 0.4
 	_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_font = UIStyle.font()
-	_build_line()
-	for i in STATIONS.size():
-		_build_station(i)
+	if not detached:
+		_build_line()
+		for i in STATIONS.size():
+			_build_station(i)
 	_build_train()
 	s = station_x(0)
-	_place_train()
+	if not detached:
+		_place_train()
 	_run = AudioStreamPlayer.new()
 	_run.stream = U.load_stream("res://assets/audio/train_run_loop.ogg", true)
 	_run.bus = "Ambience"
@@ -266,8 +273,8 @@ func _build_train() -> void:
 	var gl := _st()
 	var em := _st()
 	var deco := _st()
-	var silver := Color(0.78, 0.79, 0.8)
-	var stripe := Color(0.88, 0.32, 0.12)
+	var silver := body_col
+	var stripe := stripe_col
 	var inner := Color(0.9, 0.9, 0.88)
 	var floor_c := Color(0.38, 0.4, 0.42)
 	var seat_c := Color(0.2, 0.42, 0.5)
@@ -439,6 +446,9 @@ func _place_train() -> void:
 	train.global_transform = Transform3D(Basis.IDENTITY, Vector3(s, FLOOR_Y, 0))
 
 func _physics_process(dt: float) -> void:
+	if detached:
+		_apply_doors()
+		return
 	var target := station_x(at)
 	match state:
 		"dwell":
@@ -476,6 +486,14 @@ func _physics_process(dt: float) -> void:
 				if at == 0 or at == STATIONS.size() - 1:
 					_say("本站是終點站，請全部乘客下車。")
 	_place_train()
+	_apply_doors()
+	_update_boards()
+	if strip:
+		strip.at = at
+		strip.dir = dir
+		strip.running = state == "run"
+
+func _apply_doors() -> void:
 	for p in door_panels:
 		var lm: MeshInstance3D = p[0]
 		var cx: float = p[1]
@@ -483,22 +501,19 @@ func _physics_process(dt: float) -> void:
 		lm.position.x = cx + sg * 0.68 * doors_open
 	for cs in door_shapes:
 		cs.disabled = doors_open > 0.6
-	_update_boards()
-	if strip:
-		strip.at = at
-		strip.dir = dir
-		strip.running = state == "run"
 
 func _process(dt: float) -> void:
 	if player == null:
 		return
-	var inside := is_inside(player.global_position)
-	var want := clampf(v / VMAX, 0.0, 1.0) * (1.0 if inside else 0.25)
+	var inside := is_inside(player.global_position) and train.visible
+	var want := clampf(v / vmax, 0.0, 1.0) * (1.0 if inside else 0.25)
 	if not inside and player.global_position.distance_to(train.global_position) > 160.0:
 		want = 0.0
 	var lin := move_toward(db_to_linear(_run.volume_db), want, dt * 0.8)
 	_run.volume_db = linear_to_db(maxf(lin, 0.00001))
-	_run.pitch_scale = 0.7 + 0.5 * clampf(v / VMAX, 0.0, 1.0)
+	_run.pitch_scale = 0.7 + 0.5 * clampf(v / vmax, 0.0, 1.0)
+	if detached:
+		return
 	# fare gate beep when walking through
 	_gate_cool -= dt
 	var pp := player.global_position

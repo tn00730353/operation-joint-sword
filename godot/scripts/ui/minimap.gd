@@ -7,6 +7,11 @@ var enemies: Array = []   # Array of Vector3
 var selected := -1
 var scale_m := 0.38       # pixels per metre
 const RADIUS := 150.0
+var real := false
+var _lines: Array = []
+var _lines_at := Vector3.INF
+var _lines_ox := 0.0
+var _lines_oz := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,6 +48,10 @@ func _draw() -> void:
 	if player == null:
 		return
 	var pp := player.global_position
+	if real and TWWorld.active():
+		_draw_real(c, pp)
+		_draw_marks(c, pp)
+		return
 	# streets
 	var span := RADIUS / scale_m
 	var x0 := floorf((pp.x - span) / City.BLOCK) * City.BLOCK
@@ -72,6 +81,59 @@ func _draw() -> void:
 		if sm.distance_to(c) < RADIUS - 6:
 			draw_circle(sm, 7.0, Color(1, 1, 1, 0.95))
 			draw_circle(sm, 4.0, Color(0.89, 0.0, 0.17))
+	_draw_marks(c, pp)
+
+func _draw_real(_c: Vector2, pp: Vector3) -> void:
+	var span := RADIUS / scale_m
+	if _lines_at == Vector3.INF or pp.distance_to(_lines_at) > 60.0 or _lines_ox != TWWorld.ox or _lines_oz != TWWorld.oz:
+		_lines = TWWorld.inst.lines_near(pp, span * 1.3)
+		_lines_at = pp
+		_lines_ox = TWWorld.ox
+		_lines_oz = TWWorld.oz
+	var rail_cols := [Color(0.2, 0.45, 0.9), Color(0.95, 0.5, 0.1), Color(0.89, 0.0, 0.17), Color(0.3, 0.75, 0.35)]
+	for pass_i in 2:
+		for l: Array in _lines:
+			var c := int(l[0])
+			var pts: PackedVector2Array = l[2]
+			if c < 0:
+				if pass_i == 0:
+					continue
+				var col: Color = rail_cols[clampi(int(l[1]), 0, 3)]
+				_poly(pts, Color(0.02, 0.02, 0.03, 0.8), 6.0)
+				_poly(pts, col, 3.5)
+			elif pass_i == 0:
+				var w := maxf(2.0, TWMesh.road_half(c, int(l[1])) * 2.0 * scale_m)
+				var col2 := Color(0.72, 0.6, 0.34, 0.9) if c <= 1 else (Color(0.55, 0.56, 0.57, 0.85) if c <= 3 else Color(0.38, 0.39, 0.4, 0.75))
+				_poly(pts, col2, w)
+
+func _poly(pts: PackedVector2Array, col: Color, w: float) -> void:
+	var c := Vector2(RADIUS, RADIUS)
+	var r := RADIUS - 2.0
+	var prev := world_to_map(Vector3(pts[0].x, 0, pts[0].y))
+	for i in range(1, pts.size()):
+		var cur := world_to_map(Vector3(pts[i].x, 0, pts[i].y))
+		var a := prev
+		var b := cur
+		prev = cur
+		# clip the segment to the round map
+		var d := b - a
+		var f := a - c
+		var qa := d.dot(d)
+		if qa < 0.01:
+			continue
+		var qb := 2.0 * f.dot(d)
+		var qc := f.dot(f) - r * r
+		var disc := qb * qb - 4.0 * qa * qc
+		if disc <= 0.0:
+			continue
+		var sq := sqrt(disc)
+		var t0 := maxf(0.0, (-qb - sq) / (2.0 * qa))
+		var t1 := minf(1.0, (-qb + sq) / (2.0 * qa))
+		if t0 >= t1:
+			continue
+		draw_line(a + d * t0, a + d * t1, col, w, true)
+
+func _draw_marks(c: Vector2, pp: Vector3) -> void:
 	# enemies
 	var t := Time.get_ticks_msec() * 0.004
 	for i in enemies.size():
