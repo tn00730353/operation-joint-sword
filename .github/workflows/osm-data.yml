@@ -1,0 +1,51 @@
+name: Taiwan map data preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths: [ "ci/osm_tiles.py", "ci/osm_preview.py", ".github/workflows/osm-data.yml" ]
+
+permissions:
+  contents: write
+
+jobs:
+  osm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osmcoastline gdal-bin > /dev/null
+          pip install -q osmium pillow
+      - name: Download Taiwan extract
+        run: |
+          mkdir -p ~/osm && cd ~/osm
+          curl -fsSL -o taiwan.osm.pbf https://download.geofabrik.de/asia/taiwan-latest.osm.pbf
+          ls -la
+      - name: Land polygons
+        run: |
+          cd ~/osm
+          osmcoastline -o coast.db --output-polygons=land --overwrite taiwan.osm.pbf 2>&1 | tail -20 || true
+          ogr2ogr -f GeoJSON land.geojson coast.db land_polygons 2>&1 | tail -5 || true
+          ls -la
+      - name: Tiles
+        run: |
+          mkdir -p logs
+          python3 ci/osm_tiles.py ~/osm/taiwan.osm.pbf ~/tw ~/osm/land.geojson 2>&1 | tee logs/osm.log
+          du -sh ~/tw; ls ~/tw | wc -l
+      - name: Preview
+        run: |
+          python3 ci/osm_preview.py ~/tw preview 2>&1 | tee -a logs/osm.log
+          cp ~/tw/services.json ~/tw/meta.json preview/
+          du -sh ~/tw >> logs/osm.log
+      - name: Publish preview
+        run: |
+          mkdir -p /tmp/out && cp -r preview logs /tmp/out/
+          cd /tmp/out
+          git init -q -b osm-preview
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "osm preview ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" osm-preview
