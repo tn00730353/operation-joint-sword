@@ -110,14 +110,14 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" logs/import.log logs/headless_run.log; then echo "::warning::script errors found"; fi
 
       - name: Export Android APK (120/165Hz patched)
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/ci/jointsword-debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
-          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/ci/jointsword-debug.keystore
-          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        # Test builds only: each run signs with a throwaway key made here and never kept, so nothing
+        # that signs the real releases lives in this public repo. Releases are signed off GitHub.
         run: |
+          KP=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore $RUNNER_TEMP/ci.keystore -storetype PKCS12 -alias ci -keyalg RSA -keysize 2048 -validity 30 -storepass "$KP" -keypass "$KP" -dname "CN=CI test build" > /dev/null
+          echo "::add-mask::$KP"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/ci.keystore GODOT_ANDROID_KEYSTORE_RELEASE_USER=ci GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KP"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/ci.keystore GODOT_ANDROID_KEYSTORE_DEBUG_USER=ci GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="$KP"
           timeout 1800 $GODOT --headless --path godot --install-android-build-template --export-release Android ../build/OperationJointSword.apk 2>&1 | tee logs/android_export_1.log || true
           python3 ci/patch_refresh.py godot/android 2>&1 | tee logs/patch.log
           rm -f build/OperationJointSword.apk
