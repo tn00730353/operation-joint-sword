@@ -38,6 +38,8 @@ var _said := ""
 var _tunnel: MultiMeshInstance3D
 var _tunnel_at := INF
 var _mat_plat: StandardMaterial3D
+var _mat_uwall: Material = null
+var _mat_strip: Material = null
 var _mat_wall: StandardMaterial3D
 var side := 1.0             # the track the running train is on: +1 or -1 across the line
 var _exits := {}            # station name -> [{ref, x, z}] in game metres, from OpenStreetMap
@@ -329,6 +331,7 @@ func _update_stations() -> void:
 		if khh == null:
 			khh = KHHStation.new()
 			khh.name = "KHHStation"
+			khh.player = player
 			add_child(khh)
 			khh.position = TWWorld.geo_to_local(KHHStation.CENTRE.x, 0, KHHStation.CENTRE.y)
 			khh.rotation.y = KHHStation.YAW
@@ -497,9 +500,46 @@ func _build_station(li: int, i: int) -> Node3D:
 	# an underground station gets a hall around it
 	if float(p[2]) < -3.0:
 		var hw := Metro.CAR_W * 0.5 + PLAT_W + 1.2
+		if _mat_uwall == null:
+			_mat_uwall = StationKit.mat("wall")
+			_mat_strip = U.emissive(Color(0.95, 0.97, 1.0), 2.2)
 		_slab(root, body, Vector3(0, fy + 5.5, 0), Vector3(long + 20.0, 0.4, hw * 2.0), _mat_wall)
 		for side2: float in [-1.0, 1.0]:
-			_slab(root, body, Vector3(0, fy + 2.5, side2 * hw), Vector3(long + 20.0, 6.0, 0.4), _mat_wall)
+			_slab(root, body, Vector3(0, fy + 2.5, side2 * hw), Vector3(long + 20.0, 6.0, 0.4), _mat_uwall)
+			# a strip light down each platform and lamps along it, and the station's name on the wall
+			var zc2 := side2 * (Metro.CAR_W * 0.5 + 0.08 + PLAT_W * 0.5)
+			var sm := MeshInstance3D.new()
+			var sbm := BoxMesh.new()
+			sbm.size = Vector3(long, 0.08, 0.3)
+			sbm.material = _mat_strip
+			sm.mesh = sbm
+			sm.position = Vector3(0, fy + 4.05, zc2)
+			sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(sm)
+			for q in 3:
+				var lx := (q - 1) * long * 0.33
+				var lmp := OmniLight3D.new()
+				lmp.light_color = Color(0.95, 0.97, 1.0)
+				lmp.light_energy = 1.3
+				lmp.omni_range = 16.0
+				lmp.position = Vector3(lx, fy + 3.6, zc2)
+				root.add_child(lmp)
+			for q in 2:
+				var nb := MeshInstance3D.new()
+				var nbm := BoxMesh.new()
+				nbm.size = Vector3(5.0, 1.1, 0.06)
+				nbm.material = U.mat(col.darkened(0.15), 0.5, 0.0)
+				nb.mesh = nbm
+				nb.position = Vector3((q - 0.5) * long * 0.6, fy + 2.4, side2 * (hw - 0.24))
+				root.add_child(nb)
+				var nl := Label3D.new()
+				nl.text = String(stop["name"])
+				nl.font = UIStyle.font()
+				nl.font_size = 160
+				nl.pixel_size = 0.005
+				nl.position = nb.position + Vector3(0, 0, -side2 * 0.05)
+				nl.rotation.y = 0.0 if side2 < 0.0 else PI
+				root.add_child(nl)
 	# street entrance: a lit sign; walking into it takes you down or up to the platform
 	var ent := Node3D.new()
 	ent.name = "entrance"
@@ -568,7 +608,23 @@ func entrance_at(p: Vector3) -> Dictionary:
 		var e: Node3D = st.get_node("entrance")
 		if Vector2(e.global_position.x - p.x, e.global_position.z - p.z).length() < 3.5 and absf(p.y - e.global_position.y) < 3.0:
 			return {"node": st, "line": st.get_meta("line"), "stop": st.get_meta("stop")}
+	# the lifts behind the gates in 高雄車站's halls go down to the TRA platforms
+	if khh and is_instance_valid(khh):
+		var L := khh.lift_at(p)
+		if not L.is_empty():
+			var st := _station_of(String(L["sid"]), "高雄")
+			if st:
+				return {"node": st, "line": st.get_meta("line"), "stop": st.get_meta("stop"), "lift": L}
 	return {}
+
+## The built station of service sid at the stop called name, or null.
+func _station_of(sid: String, name: String) -> Node3D:
+	for k: String in stations:
+		var st: Node3D = stations[k]
+		var L: Dictionary = lines[int(st.get_meta("line"))]
+		if String(L["svc"]["id"]) == sid and String(L["stops"][int(st.get_meta("stop"))]["name"]) == name:
+			return st
+	return null
 
 ## Down (or up) to the platform from the street.
 func go_in(e: Dictionary) -> void:
@@ -599,6 +655,19 @@ func go_out(pl: Dictionary) -> void:
 		var f := su.global_transform.basis * (-dv)
 		player.yaw = atan2(-f.x, -f.z)
 		return
+	# up the lift into 高雄車站's hall
+	if khh and is_instance_valid(khh) and not khh.lifts.is_empty():
+		var L: Dictionary = lines[int(pl["line"])]
+		if String(L["stops"][int(pl["stop"])]["name"]) == "高雄":
+			var best: Dictionary = khh.lifts[0]
+			for l2: Dictionary in khh.lifts:
+				if String(l2["sid"]) == String(L["svc"]["id"]):
+					best = l2
+			player.global_position = khh.to_global(best["out"])
+			var fy: float = float(best["yaw"]) + khh.global_rotation.y
+			var fw := Vector3(sin(fy), 0, cos(fy))
+			player.yaw = atan2(-fw.x, -fw.z)
+			return
 	var e: Node3D = st.get_node("entrance")
 	player.global_position = e.global_position + Vector3(0, 0.3, 0) + st.global_transform.basis.z * 2.0
 	var f := st.global_transform.basis.x

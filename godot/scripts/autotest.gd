@@ -58,6 +58,11 @@ func _ready() -> void:
 		[10, _s_khh_under, "05k3_高雄車站雲棚下"],
 		[10, _s_khh_door, "05k4_高雄車站大廳入口"],
 		[10, _s_khh_hall, "05k5_高雄車站大廳內"],
+		[40, _s_khh_gates, "05k6_高雄車站閘門與時刻表"],
+		[20, _s_khh_shops, "05k7_高雄車站店面"],
+		[20, _s_khh_east, "05k8_高雄車站東大廳"],
+		[20, _s_khh_board, "05k9_出發時刻表"],
+		[40, _s_khh_lift, "05kA_搭電梯到台鐵月台"],
 		[40, _s_real_skip, "05h_快轉到下一站"],
 		[20, _s_settings_bright, "06_亮度設定"],
 		[20, _s_branch, "07_選擇軍種"],
@@ -359,6 +364,72 @@ func _s_khh_front() -> void:
 
 func _s_khh_door() -> void:
 	_look(TWWorld.geo_to_local(-538.0, 1.7, -3628.0), TWWorld.geo_to_local(-580.0, 3.0, -3624.0))
+
+func _khh_hall(west: bool) -> Array:
+	var rail: Rail = main.get("rail")
+	var k: KHHStation = rail.khh if rail else null
+	if k == null or k.halls.is_empty():
+		print("[autotest] no KHH halls")
+		return []
+	for H: Dictionary in k.halls:
+		if ((H["cen"] as Vector2).x < 0.0) == west:
+			print("[autotest] khh hall cen=", H["cen"], " lifts=", k.lifts.size(), " seats=", k.seats.size(), " flaps=", k.flaps.size())
+			return [k, H]
+	return []
+
+func _s_khh_gates() -> void:
+	var r := _khh_hall(true)
+	if r.is_empty():
+		return
+	var k: KHHStation = r[0]
+	var c: Vector2 = r[1]["cen"]
+	var s := signf(c.x)
+	_look(k.to_global(Vector3(c.x - s * 17.0, 1.7, c.y + 4.0)), k.to_global(Vector3(c.x + s * 6.0, 2.6, c.y - 1.0)))
+
+func _s_khh_shops() -> void:
+	var r := _khh_hall(true)
+	if r.is_empty():
+		return
+	var k: KHHStation = r[0]
+	var c: Vector2 = r[1]["cen"]
+	var s := signf(c.x)
+	_look(k.to_global(Vector3(c.x - s * 9.0, 1.7, c.y - 10.0)), k.to_global(Vector3(c.x - s * 4.0, 1.8, c.y - 40.0)))
+
+func _s_khh_east() -> void:
+	var r := _khh_hall(false)
+	if r.is_empty():
+		return
+	var k: KHHStation = r[0]
+	var c: Vector2 = r[1]["cen"]
+	var s := signf(c.x)
+	_look(k.to_global(Vector3(c.x - s * 15.0, 1.7, c.y - 6.0)), k.to_global(Vector3(c.x + s * 6.0, 2.2, c.y + 2.0)))
+
+func _s_khh_board() -> void:
+	var r := _khh_hall(true)
+	if r.is_empty():
+		return
+	var k: KHHStation = r[0]
+	var c: Vector2 = r[1]["cen"]
+	var s := signf(c.x)
+	_look(k.to_global(Vector3(c.x - s * 5.0, 2.4, c.y)), k.to_global(Vector3(c.x + s * 2.0, 5.3, c.y)))
+
+func _s_khh_lift() -> void:
+	var r := _khh_hall(true)
+	if r.is_empty():
+		return
+	var k: KHHStation = r[0]
+	var rail: Rail = main.get("rail")
+	var p: Player = main.get("player")
+	p.cinematic = false
+	var at: Vector3 = k.to_global(k.lifts[0]["at"])
+	p.global_position = at + Vector3(0, 0.1, 0)
+	rail._update_stations()
+	var e := rail.entrance_at(p.global_position)
+	print("[autotest] lift entrance: ", not e.is_empty(), " action=", main.call("_real_action", p.global_position))
+	if e.is_empty():
+		return
+	rail.go_in(e)
+	_player_cam()
 
 func _s_khh_hall() -> void:
 	_look(TWWorld.geo_to_local(-575.0, 1.7, -3620.0), TWWorld.geo_to_local(-640.0, 5.0, -3622.0))

@@ -342,7 +342,7 @@ func _real_action(p: Vector3) -> String:
 		return "坐下"
 	var e := rail.entrance_at(p)
 	if not e.is_empty():
-		return "進站"
+		return "搭電梯到月台" if e.has("lift") else "進站"
 	if not rail.platform_at(p).is_empty() and not rail.aboard:
 		return "出站"
 	return ""
@@ -354,6 +354,10 @@ func _real_place(p: Vector3) -> String:
 	if not pl.is_empty():
 		var L: Dictionary = rail.lines[int(pl["line"])]
 		return "%s　%s站　月台" % [String(L["svc"]["name"]), String(L["stops"][int(pl["stop"])]["name"])]
+	if rail and rail.khh and is_instance_valid(rail.khh):
+		var kp := rail.khh.place_of(p)
+		if kp != "":
+			return kp
 	var area := TWData.place_near(TWWorld.gx(p), TWWorld.gz(p), 4)
 	var road := tw.road_name_near(p)
 	if road != "" and area != "":
