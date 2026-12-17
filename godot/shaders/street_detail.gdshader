@@ -5,6 +5,10 @@ render_mode cull_disabled;
 // shop front the shop width. COLOR.rgb = paint, COLOR.a = seed.
 uniform float window_energy = 2.4;
 uniform float wetness = 0.8;
+uniform float arc_light = 1.0;   // 1 at night: the arcade tubes light the walkway under them
+// real shop names: 64 words, 8 cells of 128 px each, two words to a row of the sheet
+uniform sampler2D sign_atlas : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform float word_len[64];
 
 const float SHOP = 1.0;
 const float SOFFIT = 2.0;
@@ -26,41 +30,21 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 float is(float c) { return 1.0 - step(0.5, abs(cat - c)); }
 float box(vec2 p, vec2 a, vec2 b) { return step(a.x, p.x) * step(p.x, b.x) * step(a.y, p.y) * step(p.y, b.y); }
 
-// one block of strokes inside q in 0..1: a few horizontals, verticals and a sweep
-float strokes(vec2 q, vec2 id, float w) {
-	if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) { return 0.0; }
-	float g = 0.0;
-	for (int k = 0; k < 4; k++) {
-		float fk = float(k);
-		float pos = (fk + 0.5) / 4.0;
-		float x0 = h21(id + fk * 3.1 + 1.7) * 0.35;
-		float x1 = 0.65 + h21(id + fk * 5.3) * 0.35;
-		g = max(g, step(h21(id + fk * 7.31), 0.6) * step(abs(q.y - pos), w) * step(x0, q.x) * step(q.x, x1));
-		float y0 = h21(id + fk * 2.9 + 4.4) * 0.35;
-		float y1 = 0.65 + h21(id + fk * 6.1 + 2.2) * 0.35;
-		g = max(g, step(h21(id.yx + fk * 4.7), 0.42) * step(abs(q.x - pos), w) * step(y0, q.y) * step(q.y, y1));
-	}
-	float dg = abs(q.x - q.y * mix(0.5, 1.0, h21(id + 9.1)) - 0.2);
-	g = max(g, step(h21(id + 11.3), 0.3) * step(dg, w) * step(0.45, q.y));
-	return g;
+// ink of word wi on a sign: along = distance along the lettering, side = across it, span and
+// across are the sign's size; the word is centred and its characters kept square
+float word_ink(float along, float side, float span, float across, float wi) {
+	float n = max(word_len[int(wi)], 1.0);
+	float cs = min(across * 0.82, span * 0.94 / n);
+	float t = (along - (span - cs * n) * 0.5) / cs;
+	vec2 q = vec2(fract(t), (side - (across - cs) * 0.5) / cs);
+	float ci = floor(t);
+	vec2 base = vec2((mod(wi, 2.0) * 8.0 + ci) / 16.0, floor(wi / 2.0) / 32.0);
+	vec2 auv = base + vec2(q.x / 16.0, (1.0 - q.y) / 32.0);
+	vec2 tc = vec2(t / 16.0, -q.y / 32.0);
+	float inside_w = step(0.0, t) * step(t, n) * step(0.0, q.y) * step(q.y, 1.0);
+	return textureGrad(sign_atlas, auv, dFdx(tc), dFdy(tc)).r * inside_w;
 }
 
-// a made-up CJK-looking character in a unit cell: often a radical on the left and a body on the
-// right, or a top over a bottom, the way most real characters are built
-float glyph(vec2 f, vec2 id) {
-	vec2 q = (f - 0.12) / 0.76;
-	if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) { return 0.0; }
-	float kind = h21(id + 21.7);
-	float w = 0.05;
-	if (kind < 0.45) {
-		float split = mix(0.32, 0.45, h21(id + 3.3));
-		return max(strokes(vec2(q.x / split, q.y), id + 1.0, w * 1.6), strokes(vec2((q.x - split - 0.06) / (0.94 - split), q.y), id + 2.0, w));
-	}
-	if (kind < 0.7) {
-		return max(strokes(vec2(q.x, (q.y - 0.55) / 0.45), id + 3.0, w * 1.8), strokes(vec2(q.x, q.y / 0.5), id + 4.0, w * 1.6));
-	}
-	return strokes(q, id, w);
-}
 
 void vertex() {
 	cat = UV2.x;
@@ -111,10 +95,12 @@ void fragment() {
 		alb = mix(mix(shut, vec3(0.03), open), tile, pillar);
 		alb = mix(alb, strip * 0.5, (1.0 - door) * (1.0 - pillar));
 		emi = inside * open * door * (1.0 - pillar) * window_energy * 0.42;
-		vec2 sg = vec2(sx / 0.7, (uv.y - 2.78) / 0.72);
-		float s_aa = clamp(1.6 - max(fwidth(sg.x), fwidth(sg.y)) * 14.0, 0.0, 1.0);
-		emi += strip * (1.0 - door) * (1.0 - pillar) * step(0.45, r) * window_energy * 0.5 * mix(0.22, glyph(fract(sg), vec2(floor(sg.x), sid)), s_aa);
+		float swi = floor(h21(vec2(sid, seed * 13.0 + 2.0)) * 64.0);
+		float sink = word_ink(sx - 0.22, uv.y - 2.78, sw - 0.44, 0.72, swi);
+		emi += strip * (1.0 - door) * (1.0 - pillar) * step(0.45, r) * window_energy * 0.5 * mix(0.25, 2.2, sink);
 		rough = mix(mix(0.4, 0.1, open), 0.5, pillar);
+		// pillars and closed shutters catch the arcade tubes too
+		emi += alb * vec3(0.9, 0.95, 1.0) * arc_light * 0.3 * max(pillar, 1.0 - open) * door;
 		metal = (1.0 - open) * door * (1.0 - pillar) * 0.55;
 	} else if (is(SOFFIT) > 0.5) {
 		float sw = max(k2, 1.5);
@@ -123,6 +109,8 @@ void fragment() {
 		float tube = box(t, vec2(-0.6, -0.035), vec2(0.6, 0.035));
 		float on = step(0.15, h21(vec2(floor(uv.x / sw), seed * 5.0)));
 		emi = vec3(0.9, 0.96, 1.0) * tube * on * 6.0;
+		// the lit floor below throws a little light back up onto the ceiling
+		emi += alb * (0.08 + 0.12 * on * exp(-dot(t, t) * 0.25)) * arc_light;
 		alb = mix(alb, vec3(1.0), tube);
 		rough = 0.9;
 	} else if (is(COLUMN) > 0.5 || is(CONCRETE) > 0.5) {
@@ -136,20 +124,24 @@ void fragment() {
 		alb *= mix(0.7, 1.0, smoothstep(0.0, 1.2, uv.y + (1.0 - mos) * 5.0));
 		alb *= 0.85 + 0.15 * h21(vec2(floor(uv.x * 2.0), floor(uv.y * 0.7)) + seed);
 		rough = mix(0.85, 0.35, mos) * wetr;
+		// the arcade tubes light the columns and the beam from inside
+		emi = alb * vec3(0.9, 0.95, 1.0) * arc_light * 0.22 * smoothstep(3.6, 1.0, uv.y);
 	} else if (is(VSIGN) > 0.5 || is(HSIGN) > 0.5) {
-		// boards lit from inside: characters in light on a dark board, or dark on a white one
+		// boards lit from inside: a shop name in light on a dark board, or dark on a white one
 		float vert = is(VSIGN);
-		vec2 cs = vert > 0.5 ? vec2(0.9, 0.82) : vec2(0.92, 1.1);
-		vec2 g = vert > 0.5 ? vec2(uv.x / cs.x, (uv.y - 0.12) / cs.y) : vec2((uv.x - 0.15) / cs.x, uv.y / cs.y);
-		float g_aa = clamp(1.6 - max(fwidth(g.x), fwidth(g.y)) * 14.0, 0.0, 1.0);
-		float ch = mix(0.22, glyph(fract(g), floor(g) + seed * 17.0), g_aa) * step(k2, 0.5);
-		float edge = 1.0 - box(uv, vec2(0.05), vec2(1e4));
+		float face = mod(k2, 4.0);
+		float span = max(floor(k2 / 4.0 + 0.01) / 10.0, 0.3);
+		float wi = floor(fract(seed * 7.31 + 0.17) * 64.0);
+		float across = vert > 0.5 ? 0.9 : 1.1;
+		// along runs left to right on a board, top to bottom on a tall sign
+		float along = vert > 0.5 ? span - uv.y : uv.x;
+		float side = vert > 0.5 ? uv.x : uv.y;
+		float ch = word_ink(along, side, span, across, wi) * step(face, 0.5);
 		float light_board = step(0.62, paint.r + paint.g * 0.5) * step(0.55, paint.b);
 		vec3 txt = light_board > 0.5 ? mix(vec3(0.8, 0.05, 0.05), vec3(0.05, 0.15, 0.6), step(0.5, seed)) : mix(vec3(1.0, 0.97, 0.9), vec3(1.0, 0.85, 0.2), step(0.6, seed));
 		alb = mix(paint, txt, ch);
 		float on = step(0.12, fract(seed * 7.0));
-		emi = mix(paint * (light_board > 0.5 ? 0.7 : 0.35), txt, ch) * window_energy * 0.55 * on * step(k2, 0.5);
-		alb = mix(alb, vec3(0.6), edge * step(k2, 0.5) * 0.0);
+		emi = mix(paint * (light_board > 0.5 ? 0.7 : 0.35), txt, ch) * window_energy * 0.55 * on * step(face, 0.5);
 		rough = 0.3;
 	} else if (is(AC) > 0.5) {
 		// a split unit's outdoor box with the round fan grille on its front
@@ -180,6 +172,19 @@ void fragment() {
 		float aa = clamp(1.0 - max(fwidth(t.x), fwidth(t.y)), 0.0, 1.0);
 		alb = mix(vec3(0.55, 0.5, 0.45), vec3(0.62, 0.36, 0.3), step(0.5, fract(seed * 3.0))) * (0.85 + 0.15 * h21(floor(t))) * mix(1.0, 1.0 - gr * 0.35, aa);
 		rough = mix(0.6, 0.18, wetness);
+		// pools of light under the lit ceiling tubes (the same tubes the soffit draws)
+		if (k2 > 1.2) {
+			float sid = floor(uv.x / k2);
+			float pool = 0.0;
+			for (int j = -1; j <= 1; j++) {
+				float id = sid + float(j);
+				float on = step(0.15, h21(vec2(id, seed * 5.0)));
+				vec2 q = vec2(uv.x - (id + 0.5) * k2, uv.y - 1.45);
+				q.x = max(abs(q.x) - 0.6, 0.0);
+				pool += on / (1.0 + dot(q, q) / 4.8);
+			}
+			emi = alb * vec3(0.9, 0.95, 1.0) * pool * arc_light * 0.45;
+		}
 	} else if (is(GRILLE) > 0.5) {
 		// 鐵窗: square bars every 12 cm, cross bars, a solid sheet over the top
 		float bar_aa = clamp(1.0 - fwidth(uv.x / 0.12) * 3.0, 0.0, 1.0);

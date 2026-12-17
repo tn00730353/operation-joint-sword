@@ -17,6 +17,7 @@ var floor_body: StaticBody3D
 var sea: MeshInstance3D
 var far_sea: MeshInstance3D
 var lights: Array[OmniLight3D] = []
+var arc_lights: Array[SpotLight3D] = []
 var rain_amount := 1.0
 var _flash := 0.0
 var _next_strike := 6.0
@@ -184,7 +185,7 @@ func _ready() -> void:
 
 	for i in range(16):
 		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.74, 0.46)
+		l.light_color = Color(1.0, 0.93, 0.84)   # Kaohsiung's street lamps are white LED now
 		l.light_energy = 2.2
 		l.omni_range = 24.0
 		l.omni_attenuation = 1.4
@@ -192,6 +193,19 @@ func _ready() -> void:
 		l.visible = false
 		add_child(l)
 		lights.append(l)
+	# down lights under the arcades, a separate light kind so they never take a street lamp's place
+	for i in range(8):
+		var sl := SpotLight3D.new()
+		sl.light_color = Color(0.9, 0.95, 1.0)
+		sl.light_energy = 1.6
+		sl.spot_range = 6.5
+		sl.spot_angle = 68.0
+		sl.spot_attenuation = 1.2
+		sl.shadow_enabled = false
+		sl.rotation_degrees = Vector3(-90, 0, 0)
+		sl.visible = false
+		add_child(sl)
+		arc_lights.append(sl)
 	Settings.changed.connect(_on_setting)
 	_on_setting("*")
 
@@ -232,8 +246,10 @@ func _process(dt: float) -> void:
 	splash.global_position = Vector3(cp.x, 0.05, cp.z)
 	if real:
 		ground.visible = false
-		sea.global_position = Vector3(snappedf(cp.x, 50.0), -0.6, snappedf(cp.z, 50.0))
-		far_sea.global_position = Vector3(snappedf(cp.x, 400.0), -1.2, snappedf(cp.z, 400.0))
+		# the swell crests up to 2.1 m above the sea plane, so it sits that far under the quays and
+		# streets: never a wave poking up through the road
+		sea.global_position = Vector3(snappedf(cp.x, 50.0), -2.3, snappedf(cp.z, 50.0))
+		far_sea.global_position = Vector3(snappedf(cp.x, 400.0), -2.6, snappedf(cp.z, 400.0))
 		if TWWorld.active():
 			TWWorld.inst.set_wetness(clampf(rain_amount, 0.0, 1.0))
 			TWWorld.inst.set_daylight(day)
@@ -296,6 +312,15 @@ func _process(dt: float) -> void:
 				lights[i].visible = true
 			else:
 				lights[i].visible = false
+		var na := mini(arc_lights.size(), n / 2) if day < 0.75 else 0
+		var an := TWWorld.inst.arc_lights_near(cp, na) if real and TWWorld.active() and na > 0 else PackedVector3Array()
+		for i in arc_lights.size():
+			if i < an.size():
+				arc_lights[i].global_position = an[i]
+				arc_lights[i].light_energy = lerpf(1.6, 0.4, clampf(day / 0.75, 0.0, 1.0))
+				arc_lights[i].visible = true
+			else:
+				arc_lights[i].visible = false
 
 func strike() -> void:
 	_flash = 1.0

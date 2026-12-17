@@ -78,6 +78,7 @@ func _ready() -> void:
 	mat_bld.set_shader_parameter("detail_r", TWDetail.VIS - 120.0)
 	mat_det = ShaderMaterial.new()
 	mat_det.shader = load("res://shaders/street_detail.gdshader")
+	TWDetail.setup_signs(mat_det)
 	_pole = CylinderMesh.new()
 	_pole.top_radius = 0.07
 	_pole.bottom_radius = 0.1
@@ -86,10 +87,10 @@ func _ready() -> void:
 	_pole.material = U.mat(Color(0.25, 0.26, 0.27), 0.4, 0.7)
 	_head = BoxMesh.new()
 	_head.size = Vector3(0.35, 0.12, 0.9)
-	_head.material = U.emissive(Color(1.0, 0.78, 0.5), 6.0)
+	_head.material = U.emissive(Color(1.0, 0.95, 0.88), 6.0)
 	_glow = QuadMesh.new()
 	_glow.size = Vector2(5.0, 5.0)
-	_glow.material = U.glow_material(Color(1.0, 0.72, 0.42, 0.55), 1.6)
+	_glow.material = U.glow_material(Color(1.0, 0.94, 0.86, 0.5), 1.6)
 	mat_bed = StandardMaterial3D.new()
 	mat_bed.albedo_color = Color(0.3, 0.28, 0.26)
 	mat_bed.roughness = 0.95
@@ -131,6 +132,7 @@ func set_wetness(w: float) -> void:
 func set_daylight(d: float) -> void:
 	mat_bld.set_shader_parameter("window_energy", lerpf(2.4, 0.55, clampf(d, 0.0, 1.0)))
 	mat_det.set_shader_parameter("window_energy", lerpf(2.4, 0.55, clampf(d, 0.0, 1.0)))
+	mat_det.set_shader_parameter("arc_light", lerpf(1.0, 0.12, clampf(d, 0.0, 1.0)))
 
 func _process(dt: float) -> void:
 	if target == null or not TWData.available:
@@ -252,8 +254,11 @@ func _collect(all := false) -> void:
 		_mesh(node, a["road"], mat_road, false, 0.0)
 		for sk: Vector2i in a["pieces"]:
 			_mesh(node, a["pieces"][sk], mat_bld, true, 2600.0)
+		var arc := PackedVector3Array()
 		for dk: Vector2i in a["detail"]:
 			_mesh(node, a["detail"][dk], mat_det, true, TWDetail.VIS)
+			arc.append_array(a["detail"][dk].get("lights", PackedVector3Array()))
+		node.set_meta("arc_lights", arc)
 		_lamps(node, a["lamps"], a["lamp_dirs"])
 		_mesh(node, a["bed"], mat_bed, false, 2600.0)
 		_mesh(node, a["steel"], mat_steel, false, 500.0)
@@ -349,16 +354,23 @@ func _lamp_world(_node: Node3D, pos: PackedVector3Array) -> PackedVector3Array:
 
 ## Street lamps near p, in local coordinates (for the pool of real lights).
 func lamps_near(p: Vector3, count: int) -> PackedVector3Array:
+	return _near(p, count, "lamps", 90000.0)
+
+## Arcade ceiling lights near p (for the small pool of down lights under the arcades).
+func arc_lights_near(p: Vector3, count: int) -> PackedVector3Array:
+	return _near(p, count, "arc_lights", 1600.0)
+
+func _near(p: Vector3, count: int, key: String, r2: float) -> PackedVector3Array:
 	var all: Array[Vector3] = []
 	for k: Vector2i in tiles:
 		var n: Node3D = tiles[k]["node"]
 		var off := n.position
 		if absf(off.x - p.x) > 1400.0 or absf(off.z - p.z) > 1400.0:
 			continue
-		var arr: PackedVector3Array = n.get_meta("lamps", PackedVector3Array())
+		var arr: PackedVector3Array = n.get_meta(key, PackedVector3Array())
 		for v in arr:
 			var w := v + off
-			if w.distance_squared_to(p) < 90000.0:
+			if w.distance_squared_to(p) < r2:
 				all.append(w)
 	all.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(p) < b.distance_squared_to(p))
 	var out := PackedVector3Array()

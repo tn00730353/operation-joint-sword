@@ -79,7 +79,8 @@ static func _one(s: Dictionary, b: Array, fl: PackedByteArray) -> void:
 		if h >= TWMesh.ARC_H + 2.2:
 			_signs(s, a, L, u, wn, h, es, f & 2 != 0)
 		if h <= 42.0:
-			_windows(s, a, L, u, wn, h, sd, es, budget)
+			# the first floor over the street carries the shop signs, so no cages or AC units there
+			_windows(s, a, L, u, wn, h, sd, es, budget, 2 if h >= TWMesh.ARC_H + 2.2 else 1)
 	if h >= 6.0 and h <= 70.0:
 		_roof(s, pts, cen, h, sd, tint)
 
@@ -141,7 +142,16 @@ static func _arcade(s: Dictionary, pts: PackedVector2Array, fl: PackedByteArray,
 	# ceiling, floor and the kerb on the street side
 	var along := func(p: Vector2) -> Vector2: return Vector2((p - a).dot(u), (a - p).dot(wn))
 	_poly4(s, _v(a, H), _v(b, H), _v(q1, H), _v(q0, H), Vector3.DOWN, [along.call(a), along.call(b), along.call(q1), along.call(q0)], SOFFIT, sw, col)
-	_poly4(s, _v(a, fy), _v(b, fy), _v(q1, fy), _v(q0, fy), Vector3.UP, [along.call(a), along.call(b), along.call(q1), along.call(q0)], AFLOOR, 0.0, col)
+	_poly4(s, _v(a, fy), _v(b, fy), _v(q1, fy), _v(q0, fy), Vector3.UP, [along.call(a), along.call(b), along.call(q1), along.call(q0)], AFLOOR, sw, col)
+	# a point under every other ceiling tube, for the few real down lights near the camera
+	if not s.has("lights"):
+		s["lights"] = PackedVector3Array()
+	var lp: PackedVector3Array = s["lights"]
+	for k in range(0, slots, 2):
+		var t := (float(k) + 0.5) * sw
+		var c := a + u * t - wn * 1.45
+		lp.append(Vector3(c.x, H - 0.15, c.y))
+	s["lights"] = lp
 	_face_pts(s, _v(a, 0), _v(b, 0), _v(b, fy), _v(a, fy), Vector3(wn.x, 0, wn.y), Vector2(0, 0), Vector2(L, fy), AFLOOR, 1.0, col)
 	# columns at every shop boundary, the corner shared with a neighbouring arcade only once
 	var ct := Color(tint.r, tint.g, tint.b, fposmod(es * 1.7, 1.0))
@@ -186,7 +196,7 @@ static func _signs(s: Dictionary, a: Vector2, L: float, u: Vector2, wn: Vector2,
 			var bh := 1.1
 			var y0 := H + 0.12
 			var m := a + u * (sw * (float(k) + 0.5)) + wn * 0.1
-			_box(s, Vector3(m.x, 0, m.y), u3, w3, sw * 0.5 - 0.12, 0.09, y0, y0 + bh, HSIGN, bc)
+			_box(s, Vector3(m.x, 0, m.y), u3, w3, sw * 0.5 - 0.12, 0.09, y0, y0 + bh, HSIGN, bc, true, false, _span(sw - 0.24))
 		# a tall sign standing out from the wall at the shop's edge
 		if h >= 8.0 and _hash(es, float(k), 4.0) < 0.42:
 			var top := minf(h - 0.8, H + 1.6 + 3.0 + _hash(es, float(k), 5.0) * 6.0)
@@ -197,7 +207,7 @@ static func _signs(s: Dictionary, a: Vector2, L: float, u: Vector2, wn: Vector2,
 			vc.a = _hash(es, float(k), 7.0)
 			var t := float(k) * sw + 0.35
 			var m := a + u * t + wn * 0.6
-			_box(s, Vector3(m.x, 0, m.y), w3, u3, 0.45, 0.11, y0, top, VSIGN, vc)
+			_box(s, Vector3(m.x, 0, m.y), w3, u3, 0.45, 0.11, y0, top, VSIGN, vc, true, false, _span(top - y0))
 			# the bracket that holds it to the wall
 			var br := a + u * t + wn * 0.09
 			_box(s, Vector3(br.x, 0, br.y), w3, u3, 0.09, 0.03, y0 - 0.06, top + 0.06, CONCRETE, Color(0.25, 0.25, 0.26, 0.5))
@@ -205,14 +215,14 @@ static func _signs(s: Dictionary, a: Vector2, L: float, u: Vector2, wn: Vector2,
 # ---------------------------------------------------------------- windows
 
 ## Iron window cages and air conditioners, placed on the same window grid the facade shader draws.
-static func _windows(s: Dictionary, a: Vector2, L: float, u: Vector2, wn: Vector2, h: float, sd: float, es: float, budget: Array) -> void:
+static func _windows(s: Dictionary, a: Vector2, L: float, u: Vector2, wn: Vector2, h: float, sd: float, es: float, budget: Array, fy0 := 1) -> void:
 	var win_w := lerpf(2.2, 3.4, fposmod(sd * 7.0, 1.0))
 	var nx := int(L / win_w)
 	var ny := int(h / FLOOR)
 	var u3 := Vector3(u.x, 0, u.y)
 	var w3 := Vector3(wn.x, 0, wn.y)
 	var cage_c: Color = CAGES[int(sd * 53.0) % CAGES.size()]
-	for fy in range(1, mini(ny, 9)):
+	for fy in range(fy0, mini(ny, 9)):
 		for ix in nx:
 			if int(budget[0]) <= 0:
 				return
@@ -337,6 +347,11 @@ static func _put(s: Dictionary, ps: Array, n: Vector3, uvs: Array, cat: int, k2:
 
 ## A quad a b c d counter-clockwise seen from the side n points to.
 static func _face_pts(s: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, uv0: Vector2, uv1: Vector2, cat: int, k2: float, col: Color) -> void:
+	# UV.x should run to the right as seen from outside, or lettering on the face reads mirrored
+	if absf(n.y) < 0.5 and (b - a).dot(Vector3.UP.cross(n)) < 0.0:
+		var t := uv0.x
+		uv0.x = uv1.x
+		uv1.x = t
 	if (b - a).cross(d - a).dot(n) < 0.0:
 		_put(s, [b, a, d, c], n, [Vector2(uv1.x, uv0.y), uv0, Vector2(uv0.x, uv1.y), uv1], cat, k2, col)
 	else:
@@ -349,6 +364,24 @@ static func _poly4(s: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3
 	else:
 		_put(s, [a, b, c, d], n, uvs, cat, k2, col)
 
+## Real shop names on the signs: the baked word sheet and each word's length.
+static func setup_signs(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("sign_atlas", load("res://assets/signs/sign_atlas.png"))
+	var f := FileAccess.open("res://assets/signs/sign_words.json", FileAccess.READ)
+	var lens := PackedFloat32Array()
+	lens.resize(64)
+	if f:
+		var d = JSON.parse_string(f.get_as_text())
+		if d is Dictionary:
+			var l: Array = d.get("len", [])
+			for i in mini(64, l.size()):
+				lens[i] = float(l[i])
+	m.set_shader_parameter("word_len", lens)
+
+## A sign's length along its lettering, packed above the face index (the shader centres the word).
+static func _span(len_m: float) -> float:
+	return 4.0 * roundf(len_m * 10.0)
+
 ## One face of a box: centre C, outward normal nrm, right vector r, half sizes.
 static func _face(s: Dictionary, C: Vector3, nrm: Vector3, r: Vector3, hw: float, hh: float, cat: int, k2: float, col: Color) -> void:
 	var up := nrm.cross(r)
@@ -360,18 +393,18 @@ static func _face(s: Dictionary, C: Vector3, nrm: Vector3, r: Vector3, hw: float
 
 ## A box standing on base (x, z), u and w horizontal unit axes, hl and hd half sizes along them.
 ## Its faces along +-w are face 0, along +-u face 1, top and bottom face 2.
-static func _box(s: Dictionary, base: Vector3, u: Vector3, w: Vector3, hl: float, hd: float, y0: float, y1: float, cat: int, col: Color, top := true, bottom := false) -> void:
+static func _box(s: Dictionary, base: Vector3, u: Vector3, w: Vector3, hl: float, hd: float, y0: float, y1: float, cat: int, col: Color, top := true, bottom := false, k2base := 0.0) -> void:
 	var ym := (y0 + y1) * 0.5
 	var hh := (y1 - y0) * 0.5
 	var C := Vector3(base.x, ym, base.z)
-	_face(s, C + w * hd, w, Vector3.UP.cross(w), hl, hh, cat, 0.0, col)
-	_face(s, C - w * hd, -w, Vector3.UP.cross(-w), hl, hh, cat, 0.0, col)
-	_face(s, C + u * hl, u, Vector3.UP.cross(u), hd, hh, cat, 1.0, col)
-	_face(s, C - u * hl, -u, Vector3.UP.cross(-u), hd, hh, cat, 1.0, col)
+	_face(s, C + w * hd, w, Vector3.UP.cross(w), hl, hh, cat, k2base, col)
+	_face(s, C - w * hd, -w, Vector3.UP.cross(-w), hl, hh, cat, k2base, col)
+	_face(s, C + u * hl, u, Vector3.UP.cross(u), hd, hh, cat, k2base + 1.0, col)
+	_face(s, C - u * hl, -u, Vector3.UP.cross(-u), hd, hh, cat, k2base + 1.0, col)
 	if top:
-		_face(s, Vector3(base.x, y1, base.z), Vector3.UP, u, hl, hd, cat, 2.0, col)
+		_face(s, Vector3(base.x, y1, base.z), Vector3.UP, u, hl, hd, cat, k2base + 2.0, col)
 	if bottom:
-		_face(s, Vector3(base.x, y0, base.z), Vector3.DOWN, u, hl, hd, cat, 2.0, col)
+		_face(s, Vector3(base.x, y0, base.z), Vector3.DOWN, u, hl, hd, cat, k2base + 2.0, col)
 
 ## A standing cylinder with a lid, ten sides.
 static func _cyl(s: Dictionary, base: Vector3, r: float, h: float, cat: int, col: Color) -> void:
