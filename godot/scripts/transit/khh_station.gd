@@ -187,6 +187,12 @@ func _canopy() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	add_child(mi)
+	# the skin is far above anyone's head, but it keeps the rain and its splashes off the plaza
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = mi.mesh.create_trimesh_shape()
+	sb.add_child(cs)
+	add_child(sb)
 
 # ------------------------------------------------------------ white tree columns
 func _columns() -> void:
@@ -246,6 +252,8 @@ func _halls() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var roof := SurfaceTool.new()
 	roof.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ceil := SurfaceTool.new()
+	ceil.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var faces := PackedVector3Array()
 	for b: Array in site_blocks():
 		var h: float = b[0]
@@ -254,25 +262,76 @@ func _halls() -> void:
 		var pts: PackedVector2Array = b[1]
 		var sg := TWMesh.wind(pts)
 		var lp := PackedVector2Array()
+		var cen := Vector2.ZERO
 		for p: Vector2 in pts:
 			var l := local_of(p.x, p.y)
 			lp.append(Vector2(l.x, l.z))
+			cen += Vector2(l.x, l.z)
+		cen /= maxf(1.0, lp.size())
 		h = minf(h, CANOPY_Y - 6.0)
+		# perimeter distance of each corner, and two doors: one onto the walk between the halls, one
+		# onto the plaza in front
+		var cum := PackedFloat32Array([0.0])
+		for i in lp.size():
+			cum.append(cum[i] + lp[i].distance_to(lp[(i + 1) % lp.size()]))
+		var doors: Array = []
+		for T: Vector2 in [Vector2(8.0, cen.y), cen + Vector2(0, 60.0)]:
+			var bs := 0.0
+			var bd := INF
+			for i in lp.size():
+				var a := lp[i]
+				var e := lp[(i + 1) % lp.size()]
+				var q := Geometry2D.get_closest_point_to_segment(T, a, e)
+				if q.distance_to(T) < bd:
+					bd = q.distance_to(T)
+					bs = cum[i] + a.distance_to(q)
+			doors.append(bs)
 		for i in lp.size():
 			var a := lp[i]
 			var e := lp[(i + 1) % lp.size()]
-			var u := e - a
-			if u.length() < 0.05:
+			var L := a.distance_to(e)
+			if L < 0.05:
 				continue
 			# winding is kept from the geo footprint; the turn into the node frame does not mirror it
-			var nn := Vector2(u.y, -u.x).normalized() * sg
+			var u := (e - a) / L
+			var nn := Vector2(u.y, -u.x) * sg
 			var n3 := Vector3(nn.x, 0, nn.y)
-			var q := [Vector3(a.x, 0, a.y), Vector3(e.x, 0, e.y), Vector3(e.x, h, e.y), Vector3(a.x, h, a.y)]
-			var idx := [0, 1, 2, 0, 2, 3] if n3.dot((q[1] - q[0]).cross(q[2] - q[0])) < 0.0 else [0, 2, 1, 0, 3, 2]
-			for k: int in idx:
-				st.set_normal(n3)
-				st.add_vertex(q[k])
-				faces.append(q[k])
+			# cut the edge at the doors: full height elsewhere, only a lintel over each doorway
+			var cuts: Array = [[0.0, L, 0.0]]
+			for ds: float in doors:
+				var d0 := ds - 3.2 - cum[i]
+				var d1 := ds + 3.2 - cum[i]
+				var nxt: Array = []
+				for c: Array in cuts:
+					var c0: float = c[0]
+					var c1: float = c[1]
+					if c[2] > 0.0 or d1 <= c0 or d0 >= c1:
+						nxt.append(c)
+						continue
+					if d0 > c0:
+						nxt.append([c0, d0, 0.0])
+					nxt.append([maxf(d0, c0), minf(d1, c1), 3.6])
+					if d1 < c1:
+						nxt.append([d1, c1, 0.0])
+				cuts = nxt
+			for c: Array in cuts:
+				var pa := a + u * float(c[0])
+				var pb := a + u * float(c[1])
+				var y0: float = c[2]
+				var q := [Vector3(pa.x, y0, pa.y), Vector3(pb.x, y0, pb.y), Vector3(pb.x, h, pb.y), Vector3(pa.x, h, pa.y)]
+				var idx := [0, 1, 2, 0, 2, 3] if n3.dot((q[1] - q[0]).cross(q[2] - q[0])) < 0.0 else [0, 2, 1, 0, 3, 2]
+				for k: int in idx:
+					st.set_normal(n3)
+					st.add_vertex(q[k])
+					faces.append(q[k])
+				if y0 > 0.0:
+					# a steel frame round the doorway
+					var m := (pa + pb) * 0.5
+					var w := pa.distance_to(pb)
+					var bb := Basis(Vector3.UP, atan2(-u.y, u.x))
+					kit.box(Vector3(m.x, y0 - 0.1, m.y), Vector3(w, 0.2, 0.3), "steel_dark", false, bb)
+					for pe: Vector2 in [pa, pb]:
+						kit.box(Vector3(pe.x, y0 * 0.5, pe.y), Vector3(0.25, y0, 0.3), "steel_dark", true, bb)
 		var tri := Geometry2D.triangulate_polygon(lp)
 		for t in range(0, tri.size(), 3):
 			var A := lp[tri[t]]
@@ -284,7 +343,14 @@ func _halls() -> void:
 				roof.set_normal(Vector3.UP)
 				roof.set_uv(Vector2(tp[k].x, tp[k].z))
 				roof.add_vertex(tp[k])
-		# a dark slot where each hall meets the plaza, read as its doors
+			# the hall ceiling, seen from inside
+			for k: int in ([0, 1, 2] if up else [0, 2, 1]):
+				ceil.set_normal(Vector3.DOWN)
+				ceil.set_uv(Vector2(tp[k].x, tp[k].z))
+				ceil.add_vertex(tp[k] - Vector3(0, 0.05, 0))
+		# warm hall lights
+		kit.light(Vector3(cen.x, h - 3.0, cen.y), 2.4, maxf(24.0, h * 2.0), Color(1.0, 0.93, 0.82))
+		kit.label("高雄車站 Kaohsiung Station", Vector3(cen.x, h * 0.55, cen.y), 0.0, 0.006, 96, Color(1, 1, 1))
 	var gm := ShaderMaterial.new()
 	gm.shader = load("res://shaders/khh_glass.gdshader")
 	_glass_mat = gm
@@ -297,6 +363,11 @@ func _halls() -> void:
 	rm.mesh = roof.commit()
 	rm.material_override = StationKit.mat("steel")
 	add_child(rm)
+	var cm := MeshInstance3D.new()
+	cm.mesh = ceil.commit()
+	cm.material_override = StationKit.mat("ceil")
+	cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(cm)
 	if faces.size() > 0:
 		var sb := StaticBody3D.new()
 		var cs := CollisionShape3D.new()

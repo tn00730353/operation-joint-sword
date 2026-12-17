@@ -56,6 +56,8 @@ func _ready() -> void:
 		[30, _s_khh_front, "05k1_高雄車站正面"],
 		[20, _s_khh_air, "05k2_高雄車站俯瞰"],
 		[10, _s_khh_under, "05k3_高雄車站雲棚下"],
+		[10, _s_khh_door, "05k4_高雄車站大廳入口"],
+		[10, _s_khh_hall, "05k5_高雄車站大廳內"],
 		[40, _s_real_skip, "05h_快轉到下一站"],
 		[20, _s_settings_bright, "06_亮度設定"],
 		[20, _s_branch, "07_選擇軍種"],
@@ -354,6 +356,12 @@ func _s_probe_khh() -> void:
 
 func _s_khh_front() -> void:
 	_look(TWWorld.geo_to_local(-553.0, 1.7, -3505.0), TWWorld.geo_to_local(-550.0, 12.0, -3600.0))
+
+func _s_khh_door() -> void:
+	_look(TWWorld.geo_to_local(-538.0, 1.7, -3628.0), TWWorld.geo_to_local(-580.0, 3.0, -3624.0))
+
+func _s_khh_hall() -> void:
+	_look(TWWorld.geo_to_local(-575.0, 1.7, -3620.0), TWWorld.geo_to_local(-640.0, 5.0, -3622.0))
 
 func _s_khh_under() -> void:
 	_look(TWWorld.geo_to_local(-470.0, 1.7, -3585.0), TWWorld.geo_to_local(-560.0, 12.0, -3640.0))

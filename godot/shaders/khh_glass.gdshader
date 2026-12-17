@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;
 // Curtain wall of the Kaohsiung station halls: reflective blue-green glass held in thin white mullions,
 // with the warm hall lights showing through.
 uniform float glow = 0.25;

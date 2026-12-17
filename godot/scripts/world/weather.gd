@@ -30,6 +30,8 @@ var day := 1.0        # 0 night .. 0.5 dusk .. 1 overcast day
 var fog_scale := 1.0  # the war view looks kilometres out to sea, so it thins the fog
 var _last_cp := Vector3.ZERO
 var under := 0.0      # 1 while the camera is down in a station: no sky light, no street haze
+var _shelter_t := 0.0
+var sheltered := false
 
 func _ready() -> void:
 	world_env = WorldEnvironment.new()
@@ -277,8 +279,14 @@ func _process(dt: float) -> void:
 	var down := real and cp.y < -2.5
 	sea.visible = not down
 	far_sea.visible = not down
-	rain.visible = not down
-	splash.visible = not down
+	# no rain and no splashes under a roof, an arcade or the station canopy
+	_shelter_t -= dt
+	if _shelter_t <= 0.0 and is_inside_tree():
+		_shelter_t = 0.25
+		var q := PhysicsRayQueryParameters3D.create(cp + Vector3(0, 0.3, 0), cp + Vector3(0, 60, 0), 1)
+		sheltered = not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	rain.visible = not down and not sheltered
+	splash.visible = not down and not sheltered
 	var d := day
 	var dusk := 1.0 - absf(d - 0.5) * 2.0
 	var top := Color(0.03, 0.035, 0.05).lerp(Color(0.3, 0.35, 0.42), d)
