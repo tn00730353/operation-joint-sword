@@ -28,6 +28,8 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
 window/vsync/vsync_mode=1
+# frame pacing on, but never auto-dropped to a lower rate: the game asks the panel for 120/165Hz
+window/frame_pacing/android/swappy_mode=0
 window/energy_saving/keep_screen_on=true
 
 [input_devices]

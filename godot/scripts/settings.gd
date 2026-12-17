@@ -156,10 +156,50 @@ func apply_all() -> void:
 	for k in values.keys():
 		_apply(k)
 
+# Android keeps games at 60Hz unless they ask: find the game's SurfaceView and ask the panel for
+# the rate the frame cap allows (165 on a 165Hz panel, 120 on a 120Hz one).
+func _high_refresh() -> void:
+	if OS.get_name() != "Android" or not Engine.has_singleton("AndroidRuntime"):
+		return
+	var rt = Engine.get_singleton("AndroidRuntime")
+	var act = rt.getActivity()
+	if act == null:
+		return
+	var win = act.getWindow()
+	if win == null:
+		return
+	var sv = _find_surface_view(win.getDecorView(), 0)
+	if sv == null:
+		print("[refresh] no SurfaceView")
+		return
+	var cap := int(get_v("fps_cap"))
+	var want := 165.0 if cap <= 0 else float(cap)
+	var sf = sv.getHolder().getSurface()
+	if sf != null and sf.isValid():
+		sf.setFrameRate(want, 0)
+		print("[refresh] asked for ", want, "Hz")
+
+func _find_surface_view(v, depth: int):
+	if v == null or depth > 8:
+		return null
+	var cls = JavaClassWrapper.wrap("java.lang.Class")
+	var sv_cls = cls.forName("android.view.SurfaceView")
+	var vg_cls = cls.forName("android.view.ViewGroup")
+	if sv_cls != null and sv_cls.isInstance(v):
+		return v
+	if vg_cls == null or not vg_cls.isInstance(v):
+		return null
+	for i in int(v.getChildCount()):
+		var r = _find_surface_view(v.getChildAt(i), depth + 1)
+		if r != null:
+			return r
+	return null
+
 func _apply(key: String) -> void:
 	match key:
 		"fps_cap":
 			Engine.max_fps = int(get_v("fps_cap"))
+			_high_refresh.call_deferred()
 		"vsync":
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if get_v("vsync") else DisplayServer.VSYNC_DISABLED)
 		"render_scale":
