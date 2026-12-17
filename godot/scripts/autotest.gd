@@ -52,6 +52,10 @@ func _ready() -> void:
 		[30, _s_formosa_well, "05z4_長電扶梯"],
 		[40, _s_formosa_red, "05z5_紅線月台"],
 		[30, _s_formosa_orange, "05z6_橘線大廳"],
+		[240, _s_probe_khh, "05k_高雄車站空拍"],
+		[30, _s_khh_front, "05k1_高雄車站正面"],
+		[20, _s_khh_air, "05k2_高雄車站俯瞰"],
+		[10, _s_khh_under, "05k3_高雄車站雲棚下"],
 		[40, _s_real_skip, "05h_快轉到下一站"],
 		[20, _s_settings_bright, "06_亮度設定"],
 		[20, _s_branch, "07_選擇軍種"],
@@ -333,6 +337,29 @@ func _s_probe_formosa() -> void:
 		var pl: Dictionary = stop.get("plat", {})
 		print("[probe]   plat=", pl, " d=", stop["d"])
 	_look(p.global_position + Vector3(0, 60, 1), p.global_position)
+
+func _s_probe_khh() -> void:
+	var rail: Rail = main.get("rail")
+	var p: Player = main.get("player")
+	p.global_position = TWWorld.geo_to_local(-560.0, 0.5, -3880.0)
+	rail._update_stations()
+	for k: String in rail.stations:
+		var st := rail.stations[k] as Node3D
+		var L: Dictionary = rail.lines[int(st.get_meta("line"))]
+		var stop: Dictionary = L["stops"][int(st.get_meta("stop"))]
+		var o := Vector3(TWWorld.gx(st.global_position), st.global_position.y, TWWorld.gz(st.global_position))
+		if o.distance_to(Vector3(-540, o.y, -3700)) < 600.0:
+			print("[probe] ", L["svc"]["id"], " kind=", L["svc"].get("kind"), " ", stop["name"], " origin=", o, " under=", st is StationUnder, " x=", st.global_transform.basis.x)
+	_look(p.global_position + Vector3(0, 140, 40), TWWorld.geo_to_local(-540.0, 0.0, -3720.0))
+
+func _s_khh_front() -> void:
+	_look(TWWorld.geo_to_local(-553.0, 1.7, -3505.0), TWWorld.geo_to_local(-550.0, 12.0, -3600.0))
+
+func _s_khh_under() -> void:
+	_look(TWWorld.geo_to_local(-470.0, 1.7, -3585.0), TWWorld.geo_to_local(-560.0, 12.0, -3640.0))
+
+func _s_khh_air() -> void:
+	_look(TWWorld.geo_to_local(-545.0, 260.0, -3560.0), TWWorld.geo_to_local(-545.0, 0.0, -3720.0))
 
 func _formosa(line: String) -> StationUnder:
 	var rail: Rail = main.get("rail")

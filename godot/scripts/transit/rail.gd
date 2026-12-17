@@ -21,6 +21,7 @@ var player: Player
 var sound: Sound
 var lines: Array = []       # per service: {svc, xs, zs, ys, ds (PackedFloat64Array), stops}
 var stations := {}          # "sid_i" -> Node3D
+var khh: KHHStation = null
 var trains := {}            # sid -> Metro (detached train)
 var cur: Dictionary = {}    # the line of the running train
 var car: Metro
@@ -92,10 +93,15 @@ func _load_exits() -> void:
 		_exits = j
 
 func _detail(name: String) -> Dictionary:
-	if _exits.has(name):
-		return _exits[name]
-	var n := name.replace("臺", "台").trim_suffix("站")
-	return _exits.get(n, {})
+	var d: Dictionary = _exits[name] if _exits.has(name) else _exits.get(name.replace("臺", "台").trim_suffix("站"), {})
+	# the metro stop named after a railway station (高雄車站) has no exits of its own in the map;
+	# it shares the station's, so borrow those
+	if name.ends_with("車站") and (d.is_empty() or (d.get("exits", []) as Array).is_empty()):
+		var alt: Dictionary = _exits.get(name.trim_suffix("車站"), {})
+		if not (alt.get("exits", []) as Array).is_empty():
+			d = d.duplicate()
+			d["exits"] = alt["exits"]
+	return d
 
 ## Moves each metro stop onto its mapped platform and reads the platform's shape: one mapped platform
 ## along the track is an island, two are side platforms; their length, width and gap set the station.
@@ -233,6 +239,8 @@ static func lateral(L: Dictionary, s: float) -> float:
 func _on_rebased(dx: float, dz: float) -> void:
 	for k: String in stations:
 		(stations[k] as Node3D).position -= Vector3(dx, 0, dz)
+	if khh:
+		khh.position -= Vector3(dx, 0, dz)
 	_tunnel_at = INF
 	if car and state != "idle":
 		_place(true)
@@ -316,6 +324,17 @@ func _update_stations() -> void:
 		if not want.has(k):
 			(stations[k] as Node).queue_free()
 			stations.erase(k)
+	# the hand-built 高雄車站 above ground
+	if KHHStation.near(px, pz, NEAR):
+		if khh == null:
+			khh = KHHStation.new()
+			khh.name = "KHHStation"
+			add_child(khh)
+			khh.position = TWWorld.geo_to_local(KHHStation.CENTRE.x, 0, KHHStation.CENTRE.y)
+			khh.rotation.y = KHHStation.YAW
+	elif khh:
+		khh.queue_free()
+		khh = null
 	_push_holes()
 
 ## Hands the open stair wells of the nearest station exits to the ground, so it is not drawn there.

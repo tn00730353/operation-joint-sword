@@ -129,7 +129,10 @@ func set_wetness(w: float) -> void:
 		m.set_shader_parameter("wetness", w)
 
 ## 0 night .. 1 day: lit windows glow at night and read as glass in daylight.
+var daylight := 0.0
+
 func set_daylight(d: float) -> void:
+	daylight = d
 	mat_bld.set_shader_parameter("window_energy", lerpf(2.4, 0.55, clampf(d, 0.0, 1.0)))
 	mat_det.set_shader_parameter("window_energy", lerpf(2.4, 0.55, clampf(d, 0.0, 1.0)))
 	mat_det.set_shader_parameter("arc_light", lerpf(1.0, 0.12, clampf(d, 0.0, 1.0)))
@@ -207,12 +210,28 @@ func _pump() -> void:
 
 func _job(k: Vector2i) -> void:
 	var d := TWData.load_tile(k)
+	_clear(k, d)
 	var r := {"key": k, "data": d}
 	if not d.is_empty():
 		r["arrays"] = TWMesh.build(d)
 	_mx.lock()
 	_done.append(r)
 	_mx.unlock()
+
+## Map blocks on sites that are modelled by hand (高雄車站) are taken out, walls and colliders alike.
+static func _clear(k: Vector2i, d: Dictionary) -> void:
+	if d.is_empty():
+		return
+	var T := TWData.tile_size()
+	var off := Vector2((k.x + 0.5) * T, (k.y + 0.5) * T)
+	var site := KHHStation.SITE
+	if not Rect2(off - Vector2(T, T) * 0.5, Vector2(T, T)).intersects(site):
+		return
+	var keep: Array = []
+	for b: Array in d["blds"]:
+		if not site.has_point(off + (b[2] as Vector2)):
+			keep.append(b)
+	d["blds"] = keep
 
 ## Loads every tile around the target right now (used at start so the player never sees an empty world).
 func build_all_now() -> void:
@@ -441,6 +460,7 @@ func _bld_shape(b: Array, fl: PackedByteArray) -> ConcavePolygonShape3D:
 	for p in pts:
 		cen += p
 	cen /= maxf(1.0, n)
+	var sg := TWMesh.wind(pts)
 	for i in n:
 		var a := pts[i]
 		var e := pts[(i + 1) % n] - a
@@ -449,9 +469,7 @@ func _bld_shape(b: Array, fl: PackedByteArray) -> ConcavePolygonShape3D:
 			continue
 		var f := int(fl[i]) if i < fl.size() else 0
 		var u := e / L
-		var wn := Vector2(u.y, -u.x)
-		if ((a + e * 0.5) - cen).dot(wn) < 0.0:
-			wn = -wn
+		var wn := Vector2(u.y, -u.x) * sg
 		if f & 2:
 			quad.call(a, a + e, H, h)
 			var il := TWDetail.inner_line(pts, fl, i, cen, L, u, wn)

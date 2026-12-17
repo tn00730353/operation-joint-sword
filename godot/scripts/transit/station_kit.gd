@@ -93,6 +93,9 @@ static func _init_mats() -> void:
 	_m["granite_dark"] = _tile(Color(0.2, 0.19, 0.19), Color(0.12, 0.12, 0.12), Vector2(1.2, 1.2), 0.12, 0.0, 0.003, 0.3, 0.05)
 	_m["ceil_dark"] = _tile(Color(0.16, 0.16, 0.17), Color(0.09, 0.09, 0.1), Vector2(1.2, 1.2), 0.6, 0.3, 0.004, 0.02, 0.02)
 	_m["plaster"] = _tile(Color(0.9, 0.89, 0.86), Color(0.9, 0.89, 0.86), Vector2(4.0, 4.0), 0.8, 0.0, 0.001, 0.02, 0.0)
+	# the 1941 Kaohsiung station: warm beige render and dark glazed roof tiles
+	_m["khh_beige"] = _tile(Color(0.84, 0.77, 0.62), Color(0.72, 0.66, 0.53), Vector2(2.4, 0.9), 0.85, 0.0, 0.003, 0.08, 0.04)
+	_m["khh_roof"] = _tile(Color(0.22, 0.25, 0.25), Color(0.14, 0.15, 0.15), Vector2(0.35, 0.3), 0.45, 0.2, 0.02, 0.1, 0.06)
 	var esc := ShaderMaterial.new()
 	esc.shader = load("res://shaders/escalator.gdshader")
 	_m["esc_up"] = esc

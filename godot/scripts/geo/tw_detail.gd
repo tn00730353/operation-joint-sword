@@ -59,6 +59,7 @@ static func _one(s: Dictionary, b: Array, fl: PackedByteArray) -> void:
 	for p in pts:
 		cen += p
 	cen /= n
+	var sg := TWMesh.wind(pts)
 	var budget := [MAX_WIN]
 	for i in n:
 		var f := int(fl[i]) if i < fl.size() else 0
@@ -70,9 +71,7 @@ static func _one(s: Dictionary, b: Array, fl: PackedByteArray) -> void:
 		if L < 2.5:
 			continue
 		var u := e / L
-		var wn := Vector2(u.y, -u.x)
-		if ((a + e * 0.5) - cen).dot(wn) < 0.0:
-			wn = -wn
+		var wn := Vector2(u.y, -u.x) * sg
 		var es := sd * 31.0 + float(i) * 1.37
 		if f & 2:
 			_arcade(s, pts, fl, i, cen, L, u, wn, es, tint)
@@ -104,9 +103,7 @@ static func _edge(pts: PackedVector2Array, i: int, cen: Vector2) -> Array:
 	var e := pts[(i + 1 + n) % n] - a
 	var L := maxf(e.length(), 0.001)
 	var u := e / L
-	var wn := Vector2(u.y, -u.x)
-	if ((a + e * 0.5) - cen).dot(wn) < 0.0:
-		wn = -wn
+	var wn := Vector2(u.y, -u.x) * TWMesh.wind(pts)
 	return [a, u, wn]
 
 ## The shop-front line of arcade edge i: where its inner wall starts and ends, and whether the
@@ -248,6 +245,7 @@ static func _windows(s: Dictionary, a: Vector2, L: float, u: Vector2, wn: Vector
 
 static func _roof(s: Dictionary, pts: PackedVector2Array, cen: Vector2, h: float, sd: float, tint: Color) -> void:
 	var n := pts.size()
+	var sg := TWMesh.wind(pts)
 	# the parapet (女兒牆), its outer face flush with the walls
 	var pc := Color(tint.r * 0.92, tint.g * 0.92, tint.b * 0.92, fposmod(sd * 5.0, 1.0))
 	var ph := 0.95
@@ -263,9 +261,7 @@ static func _roof(s: Dictionary, pts: PackedVector2Array, cen: Vector2, h: float
 		if L < 0.6:
 			continue
 		var u := e / L
-		var wn := Vector2(u.y, -u.x)
-		if ((a + e * 0.5) - cen).dot(wn) < 0.0:
-			wn = -wn
+		var wn := Vector2(u.y, -u.x) * sg
 		var m := a + e * 0.5 - wn * 0.09
 		_box(s, Vector3(m.x, 0, m.y), Vector3(u.x, 0, u.y), Vector3(wn.x, 0, wn.y), L * 0.5 + 0.09, 0.09, h, h + ph, CONCRETE, pc, true, false)
 	# frame of the roof along its longest wall

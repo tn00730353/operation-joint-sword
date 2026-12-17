@@ -5,6 +5,18 @@ extends RefCounted
 const SUB := 4          # buildings are split into SUB x SUB pieces per tile for culling
 const GRID := 32.0      # building lookup grid, metres
 
+## +1 when the footprint winds one way, -1 the other: Vector2(e.y, -e.x) * wind(pts) is the outward
+## normal of every edge, also on L shaped and other concave footprints where a test against the
+## centre points the wrong way.
+static func wind(pts: PackedVector2Array) -> float:
+	var a := 0.0
+	var n := pts.size()
+	for i in n:
+		var p := pts[i]
+		var q := pts[(i + 1) % n]
+		a += p.x * q.y - q.x * p.y
+	return 1.0 if a >= 0.0 else -1.0
+
 static func _surf() -> Dictionary:
 	return {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(),
 		"uv2": PackedVector2Array(), "c": PackedColorArray(), "i": PackedInt32Array()}
@@ -125,6 +137,7 @@ static func edge_flags(pts: PackedVector2Array, h: float, seed: float, rgrid: Di
 	for p in pts:
 		cen += p
 	cen /= maxf(1.0, n)
+	var sg := wind(pts)
 	var arc_ok := h >= 6.0 and h <= 75.0 and seed < 0.9
 	for i in n:
 		var a := pts[i]
@@ -133,9 +146,7 @@ static func edge_flags(pts: PackedVector2Array, h: float, seed: float, rgrid: Di
 		var L := e.length()
 		if L < 2.5:
 			continue
-		var wn := Vector2(e.y, -e.x) / L
-		if ((a + b) * 0.5 - cen).dot(wn) < 0.0:
-			wn = -wn
+		var wn := Vector2(e.y, -e.x) / L * sg
 		var m := (a + b) * 0.5
 		var f := 0
 		for probe: float in [4.0, 9.0]:
@@ -206,6 +217,7 @@ static func building(s: Dictionary, pts: PackedVector2Array, h: float, seed: flo
 	for p in pts:
 		cen += p
 	cen /= n
+	var sg := wind(pts)
 	var v: PackedVector3Array = s["v"]
 	var nn: PackedVector3Array = s["n"]
 	var uv: PackedVector2Array = s["uv"]
@@ -220,9 +232,7 @@ static func building(s: Dictionary, pts: PackedVector2Array, h: float, seed: flo
 		var L := e.length()
 		if L < 0.05:
 			continue
-		var wn := Vector2(e.y, -e.x) / L
-		if ((a + b) * 0.5 - cen).dot(wn) < 0.0:
-			wn = -wn
+		var wn := Vector2(e.y, -e.x) / L * sg
 		var n3 := Vector3(wn.x, 0, wn.y)
 		var q := v.size()
 		v.append(Vector3(a.x, 0, a.y))
