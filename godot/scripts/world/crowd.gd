@@ -8,6 +8,10 @@ var count := 28
 var _look := randi() % 97
 var panic := false
 const RANGE := 140.0
+static var inst: Crowd
+
+func _enter_tree() -> void:
+	inst = self
 
 func _process(dt: float) -> void:
 	if target == null:
@@ -22,7 +26,12 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var real := TWWorld.active() and TWWorld.inst.visible
 	var placed := 0
+	# where everyone stood last frame, so people can keep out of each other's way
+	var prev: Array[Vector3] = []
 	for h in people:
+		prev.append(h.global_position)
+	for hi in people.size():
+		var h := people[hi]
 		if real != h.has_meta("path"):
 			if placed < 3:
 				placed += 1
@@ -36,7 +45,14 @@ func _process(dt: float) -> void:
 					_place(h, true)
 				continue
 			var seg: int = h.get_meta("seg")
-			var t: float = float(h.get_meta("t")) + float(h.get_meta("v")) * (3.1 if panic else 1.0) * dt
+			var fw: Vector3 = h.get_meta("fwd", Vector3.FORWARD)
+			var avoid := _avoid(hi, prev, fw, p)
+			var scale: float = avoid[0]
+			var side: float = clampf(float(h.get_meta("side", 0.0)) + float(avoid[1]) * dt, -1.1, 1.1)
+			if is_zero_approx(float(avoid[1])):
+				side = move_toward(side, 0.0, 0.25 * dt)
+			h.set_meta("side", side)
+			var t: float = float(h.get_meta("t")) + float(h.get_meta("v")) * (3.1 if panic else 1.0) * scale * dt
 			while seg < pts.size() - 1 and t > pts[seg].distance_to(pts[seg + 1]):
 				t -= pts[seg].distance_to(pts[seg + 1])
 				seg += 1
@@ -45,12 +61,20 @@ func _process(dt: float) -> void:
 				continue
 			h.set_meta("seg", seg)
 			h.set_meta("t", t)
-			var pose := Traffic.path_pose(pts, seg, t, float(h.get_meta("off")))
+			var pose := Traffic.path_pose(pts, seg, t, float(h.get_meta("off")) + side)
 			var pos: Vector3 = pose[0]
 			var f: Vector3 = pose[1]
-			h.speed = float(h.get_meta("v")) * (3.1 if panic else 1.0)
+			h.set_meta("fwd", f)
+			h.speed = float(h.get_meta("v")) * (3.1 if panic else 1.0) * scale
 			h.global_position = pos
-			h.look_at(pos + f, Vector3.UP)
+			# stopped by the player: turn to them, as anyone would when someone walks into them
+			var tp := Vector3(p.x, pos.y, p.z)
+			if bool(avoid[2]) and tp.distance_to(pos) > 0.2:
+				var cur := -h.global_transform.basis.z
+				var want := (tp - pos).normalized()
+				h.look_at(pos + cur.slerp(want, clampf(dt * 5.0, 0.0, 1.0)).normalized(), Vector3.UP)
+			else:
+				h.look_at(pos + f, Vector3.UP)
 			var fl := Vector3(pos.x - p.x, 0, pos.z - p.z)
 			if fl.length() > RANGE:
 				h.set_meta("path", PackedVector2Array())
@@ -69,6 +93,50 @@ func _process(dt: float) -> void:
 		# only animate people the camera can plausibly see
 		if cam == null or flat.length() < 60.0:
 			h.animate(dt)
+
+## How person hi should walk this frame: [speed scale, sideways push in m/s, stopped by the player].
+## They slow behind someone, step aside to pass, and stop for the player in their way.
+func _avoid(hi: int, prev: Array[Vector3], fw: Vector3, player: Vector3) -> Array:
+	var me := prev[hi]
+	var scale := 1.0
+	var push := 0.0
+	var by_player := false
+	for j in prev.size():
+		if j == hi:
+			continue
+		var d := prev[j] - me
+		d.y = 0.0
+		var dl := d.length()
+		if dl > 1.8 or dl < 0.0001:
+			continue
+		var ahead := d.dot(fw)
+		var lat := d.cross(fw).y
+		if ahead > 0.0 and ahead < 1.6 and absf(lat) < 0.65:
+			scale = minf(scale, clampf((ahead - 0.5) / 1.0, 0.25, 1.0))
+			push += 0.9 * (-1.0 if lat > 0.0 else 1.0)
+		if dl < 0.6:
+			push += 1.4 * (-1.0 if lat > 0.0 else 1.0)
+	var dp := player - me
+	dp.y = 0.0
+	var pl := dp.length()
+	if pl < 1.3:
+		var ahead := dp.dot(fw)
+		var lat := dp.cross(fw).y
+		if ahead > -0.3 and absf(lat) < 0.8:
+			scale = 0.0
+			by_player = true
+		if pl < 0.75:
+			push += 2.2 * (-1.0 if lat > 0.0 else 1.0)
+	return [scale, push, by_player]
+
+## People within r of p (for the player and traffic to keep clear of).
+func near(p: Vector3, r: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for h in people:
+		var q := h.global_position
+		if absf(q.x - p.x) < r and absf(q.z - p.z) < r and q.y > -10.0:
+			out.append(q)
+	return out
 
 ## Puts everyone somewhere new (after the world moved or changed).
 func reset() -> void:

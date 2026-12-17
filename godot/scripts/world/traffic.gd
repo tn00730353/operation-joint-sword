@@ -105,6 +105,16 @@ func _mesh_of(ps: PackedScene) -> Mesh:
 				l.emission_enabled = true
 				mesh.surface_set_material(i, l)
 				_lamps.append(l)
+			_:
+				# the driver and passengers baked into the car come from the people converter, which
+				# left metallic at full: skin and cloth turn to bronze and steel without this
+				if m.metallic > 0.5 and not m.resource_name in ["chrome", "rim", "paint"]:
+					var d := m.duplicate() as StandardMaterial3D
+					d.metallic = 0.0
+					d.metallic_specular = 0.35
+					d.metallic_texture = null
+					d.roughness = maxf(d.roughness, 0.55)
+					mesh.surface_set_material(i, d)
 	root.free()
 	return mesh
 
@@ -243,7 +253,21 @@ func _process(dt: float) -> void:
 			l.emission_energy_multiplier = lerpf(0.6, 3.2, night)
 	var real := TWWorld.active() and TWWorld.inst.visible
 	var respawns := 0
-	for c in cars:
+	# where every car was last frame, binned, so each one can see what's in front of it
+	var grid := {}
+	for i in cars.size():
+		var c0: Dictionary = cars[i]
+		if c0.has("pos"):
+			var pp: Vector3 = c0["pos"]
+			var gk := Vector2i(floori(pp.x / CELL), floori(pp.z / CELL))
+			if not grid.has(gk):
+				grid[gk] = []
+			(grid[gk] as Array).append(i)
+	var peds: Array[Vector3] = Crowd.inst.near(p, 90.0) if Crowd.inst else []
+	peds.append(p)
+	var close: Array = []
+	for ci in cars.size():
+		var c: Dictionary = cars[ci]
 		var pos: Vector3
 		var fwd: Vector3
 		if real:
@@ -258,10 +282,15 @@ func _process(dt: float) -> void:
 			pos = pose[0]
 			fwd = pose[1]
 			var spd2: float = c["v"] * (1.4 if panic else 1.0)
-			var to_p2 := p - pos
-			if to_p2.dot(fwd) > 0.0 and to_p2.dot(fwd) < 14.0 and absf(to_p2.cross(fwd).y) < 2.2:
+			spd2 = minf(spd2, _gap_speed(ci, c, pos, fwd, grid, peds))
+			var hold := float(c.get("hold", 0.0))
+			if hold > 0.0:
+				c["hold"] = hold - dt
 				spd2 = 0.0
-			var t: float = float(c["t"]) + spd2 * dt
+			var cur := float(c.get("cur", spd2))
+			cur = move_toward(cur, spd2, (8.0 if spd2 < cur else 2.6) * dt)
+			c["cur"] = cur
+			var t: float = float(c["t"]) + cur * dt
 			while seg < pts.size() - 1 and t > pts[seg].distance_to(pts[seg + 1]):
 				t -= pts[seg].distance_to(pts[seg + 1])
 				seg += 1
@@ -270,9 +299,11 @@ func _process(dt: float) -> void:
 				continue
 			c["seg"] = seg
 			c["t"] = t
-			pose = path_pose(pts, seg, t, c["off"])
+			pose = path_pose(pts, seg, t, float(c["off"]) + float(c.get("bump", 0.0)))
 			pos = pose[0]
 			fwd = pose[1]
+			c["bump"] = move_toward(float(c.get("bump", 0.0)), 0.0, dt * 0.15)
+			_check_crash(ci, c, pos, fwd, grid, p)
 		else:
 			if c.has("real"):
 				_spawn(c, true)
@@ -290,8 +321,17 @@ func _process(dt: float) -> void:
 			if pos.distance_to(Vector3(p.x, 0, p.z)) > RANGE * 1.15 or not City.is_land(pos.x):
 				_spawn(c, false)
 				continue
+		c["pos"] = pos
+		c["fwd"] = fwd
+		var jolt := float(c.get("jolt", 0.0))
+		if absf(jolt) > 0.001:
+			c["jolt"] = move_toward(jolt, 0.0, dt * 0.25)
+			fwd = fwd.rotated(Vector3.UP, jolt)
 		var basis := Basis.looking_at(fwd, Vector3.UP)
 		var side := basis.x
+		var dd := pos.distance_to(p)
+		if dd < 32.0:
+			close.append([dd, pos, basis, _len(c), bool(c["scooter"])])
 		if not _vm.is_empty() and c.has("model"):
 			var nm: String = c["model"]
 			var lod := 0 if pos.distance_to(p) < NEAR else 1
@@ -331,3 +371,148 @@ func _process(dt: float) -> void:
 	for nm: String in _vm:
 		for lod in 2:
 			(_vm[nm][lod] as MultiMesh).visible_instance_count = _vcount[nm][lod]
+	_place_bodies(close)
+
+const CELL := 16.0
+const BODIES := 14
+var _bodies: Array[CollisionShape3D] = []
+var _horns: Array[AudioStreamPlayer3D] = []
+var _horn_i := 0
+
+static func _len(c: Dictionary) -> float:
+	if c.get("scooter", false):
+		return 1.9
+	return 6.6 if c.get("model", "") == "truck" else 4.5
+
+## How fast a car may go given what's ahead: the car in front in its lane, a car crossing its path
+## (one of the two gives way), and anyone on foot in front of it, the player included.
+func _gap_speed(ci: int, c: Dictionary, pos: Vector3, fwd: Vector3, grid: Dictionary, peds: Array[Vector3]) -> float:
+	var best := INF
+	var my_len := _len(c)
+	c["wait_for"] = -1
+	var gk0 := Vector2i(floori((pos.x + fwd.x * 10.0) / CELL), floori((pos.z + fwd.z * 10.0) / CELL))
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var gk := gk0 + Vector2i(dx, dz)
+			if not grid.has(gk):
+				continue
+			for j: int in grid[gk]:
+				if j == ci or j >= cars.size():
+					continue
+				var o: Dictionary = cars[j]
+				if not o.has("pos"):
+					continue
+				var d: Vector3 = (o["pos"] as Vector3) - pos
+				var ahead := d.dot(fwd)
+				if ahead <= 0.0 or ahead > 28.0:
+					continue
+				var lat := absf(d.cross(fwd).y)
+				var same := (o["fwd"] as Vector3).dot(fwd) > 0.6
+				var wide := 1.0 if c["scooter"] or o["scooter"] else 1.55
+				if same:
+					if lat > wide:
+						continue
+				else:
+					if lat > 3.2 or ahead > 12.0:
+						continue
+					# two cars meeting at a crossing: the lower number goes first
+					if int(o.get("wait_for", -1)) == ci and ci < j:
+						continue
+					c["wait_for"] = j
+				var gap := ahead - (my_len + _len(o)) * 0.5
+				var follow := float(o.get("cur", 0.0)) if same else 0.0
+				best = minf(best, maxf(0.0, (gap - 1.8) * 0.85 + follow * 0.6))
+	for q: Vector3 in peds:
+		var d := q - pos
+		d.y = 0.0
+		var ahead := d.dot(fwd)
+		if ahead <= 0.0 or ahead > 18.0:
+			continue
+		if absf(d.cross(fwd).y) > 1.7:
+			continue
+		best = minf(best, maxf(0.0, (ahead - my_len * 0.5 - 2.2) * 0.8))
+	return best
+
+## Cars that still run into each other (or into the player) stop, jolt, and sound the horn.
+func _check_crash(ci: int, c: Dictionary, pos: Vector3, fwd: Vector3, grid: Dictionary, player: Vector3) -> void:
+	var gk0 := Vector2i(floori(pos.x / CELL), floori(pos.z / CELL))
+	var my_len := _len(c)
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var gk := gk0 + Vector2i(dx, dz)
+			if not grid.has(gk):
+				continue
+			for j: int in grid[gk]:
+				if j == ci or j >= cars.size():
+					continue
+				var o: Dictionary = cars[j]
+				if not o.has("pos"):
+					continue
+				var d: Vector3 = (o["pos"] as Vector3) - pos
+				var reach := (my_len + _len(o)) * 0.42
+				if absf(d.dot(fwd)) > reach or absf(d.cross(fwd).y) > 1.25:
+					continue
+				var v := float(c.get("cur", 0.0)) + float(o.get("cur", 0.0))
+				if float(c.get("hold", 0.0)) <= 0.0 and v > 1.0:
+					_bump(c, -signf(d.cross(fwd).y + 0.001), v)
+					_bump(o, signf(d.cross(fwd).y + 0.001), v)
+					_honk(pos)
+	# the player walked into a moving car's path
+	var dp := player - pos
+	dp.y = 0.0
+	if absf(dp.dot(fwd)) < my_len * 0.5 + 0.3 and absf(dp.cross(fwd).y) < 1.1 and float(c.get("cur", 0.0)) > 2.0:
+		_bump(c, 0.0, float(c["cur"]))
+		_honk(pos)
+		if target is CharacterBody3D:
+			var cb := target as CharacterBody3D
+			cb.velocity += fwd * float(c["cur"]) * 0.7 + Vector3.UP * 2.5
+
+func _bump(c: Dictionary, side: float, v: float) -> void:
+	c["hold"] = randf_range(3.0, 6.0)
+	c["cur"] = 0.0
+	c["jolt"] = side * clampf(v * 0.012, 0.03, 0.16)
+	c["bump"] = side * clampf(v * 0.03, 0.1, 0.45)
+
+func _honk(at: Vector3) -> void:
+	if _horns.is_empty():
+		var st: AudioStream = load("res://assets/audio/car_horn.ogg") if ResourceLoader.exists("res://assets/audio/car_horn.ogg") else null
+		if st == null:
+			return
+		for k in 3:
+			var a := AudioStreamPlayer3D.new()
+			a.stream = st
+			a.unit_size = 8.0
+			a.max_distance = 120.0
+			add_child(a)
+			_horns.append(a)
+	var h := _horns[_horn_i % _horns.size()]
+	_horn_i += 1
+	if h.playing:
+		return
+	h.global_position = at + Vector3.UP
+	h.pitch_scale = randf_range(0.92, 1.08)
+	h.play()
+
+## Solid boxes on the nearest cars, so nobody walks through a car and the camera stops at it.
+func _place_bodies(close: Array) -> void:
+	if _bodies.is_empty():
+		var body := StaticBody3D.new()
+		body.collision_layer = 1
+		add_child(body)
+		for k in BODIES:
+			var cs := CollisionShape3D.new()
+			cs.shape = BoxShape3D.new()
+			cs.disabled = true
+			body.add_child(cs)
+			_bodies.append(cs)
+	close.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	for k in BODIES:
+		var cs := _bodies[k]
+		if k >= close.size():
+			cs.disabled = true
+			continue
+		var e: Array = close[k]
+		var sc: bool = e[4]
+		(cs.shape as BoxShape3D).size = Vector3(0.75 if sc else 1.82, 1.25 if sc else 1.5, float(e[3]))
+		cs.global_transform = Transform3D(e[2] as Basis, (e[1] as Vector3) + Vector3.UP * (0.62 if sc else 0.78))
+		cs.disabled = false

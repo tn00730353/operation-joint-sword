@@ -364,14 +364,6 @@ func _s_formosa_ring() -> void:
 	if st == null:
 		return
 	var c: Vector2 = st.hall["c"]
-	if OS.get_environment("OJS_UP") != "":
-		_look(st.to_global(Vector3(c.x + 0.3, st.yc + 1.7, c.y)), st.to_global(Vector3(c.x, st.yc + 20.0, c.y)))
-		var q0 := st.to_global(Vector3(c.x, st.yc, c.y))
-		for n in get_tree().root.find_children("*", "Light3D", true, false):
-			var L := n as Light3D
-			if L.is_visible_in_tree() and L.light_energy > 0.0 and (L is DirectionalLight3D or L.global_position.distance_to(q0) < 60.0):
-				print("LT ", L.get_class(), " ", L.get_path(), " e=", L.light_energy, " sh=", L.shadow_enabled, " y=", L.global_position.y)
-		return
 	_look(st.to_global(Vector3(c.x - 22, st.yc + 1.7, c.y - 8)), st.to_global(Vector3(c.x + 10, st.yc + 2.0, c.y + 4)))
 
 func _s_formosa_exit() -> void:

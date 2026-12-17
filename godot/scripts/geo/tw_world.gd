@@ -34,6 +34,7 @@ var mat_land: ShaderMaterial
 var mat_road: ShaderMaterial
 var mat_walk: ShaderMaterial
 var mat_bld: ShaderMaterial
+var mat_det: ShaderMaterial
 var _pole: CylinderMesh
 var _head: BoxMesh
 var _glow: QuadMesh
@@ -74,6 +75,9 @@ func _ready() -> void:
 	mat_walk = mat_road
 	mat_bld = ShaderMaterial.new()
 	mat_bld.shader = load("res://shaders/facade.gdshader")
+	mat_bld.set_shader_parameter("detail_r", TWDetail.VIS - 120.0)
+	mat_det = ShaderMaterial.new()
+	mat_det.shader = load("res://shaders/street_detail.gdshader")
 	_pole = CylinderMesh.new()
 	_pole.top_radius = 0.07
 	_pole.bottom_radius = 0.1
@@ -120,12 +124,13 @@ func set_holes(h: Array) -> void:
 		m.set_shader_parameter("hole_b", b)
 
 func set_wetness(w: float) -> void:
-	for m: ShaderMaterial in [mat_land, mat_road, mat_bld]:
+	for m: ShaderMaterial in [mat_land, mat_road, mat_bld, mat_det]:
 		m.set_shader_parameter("wetness", w)
 
 ## 0 night .. 1 day: lit windows glow at night and read as glass in daylight.
 func set_daylight(d: float) -> void:
 	mat_bld.set_shader_parameter("window_energy", lerpf(2.4, 0.55, clampf(d, 0.0, 1.0)))
+	mat_det.set_shader_parameter("window_energy", lerpf(2.4, 0.55, clampf(d, 0.0, 1.0)))
 
 func _process(dt: float) -> void:
 	if target == null or not TWData.available:
@@ -241,11 +246,14 @@ func _collect(all := false) -> void:
 			continue
 		var a: Dictionary = r["arrays"]
 		tiles[k]["grid"] = a["grid"]
+		tiles[k]["fronts"] = a["fronts"]
 		_mesh(node, a["land"], mat_land, false, 0.0)
 		_mesh(node, a["walk"], mat_walk, false, 0.0)
 		_mesh(node, a["road"], mat_road, false, 0.0)
 		for sk: Vector2i in a["pieces"]:
 			_mesh(node, a["pieces"][sk], mat_bld, true, 2600.0)
+		for dk: Vector2i in a["detail"]:
+			_mesh(node, a["detail"][dk], mat_det, true, TWDetail.VIS)
 		_lamps(node, a["lamps"], a["lamp_dirs"])
 		_mesh(node, a["bed"], mat_bed, false, 2600.0)
 		_mesh(node, a["steel"], mat_steel, false, 500.0)
@@ -392,13 +400,10 @@ func _update_colliders(p: Vector3) -> void:
 		if _colliders.has(id):
 			(_colliders[id] as CollisionShape3D).disabled = id == hidden_id
 			return
-		var hx: Vector2 = b[3]
-		var hgt: float = b[0]
+		var fr: Array = tiles[k].get("fronts", [])
 		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = Vector3(maxf(hx.x * 2.0, 0.5), hgt, maxf(hx.y * 2.0, 0.5))
-		cs.shape = bs
-		cs.transform = Transform3D(Basis(Vector3.UP, -float(b[4])), w + Vector3(0, hgt * 0.5, 0))
+		cs.shape = _bld_shape(b, fr[bi] if bi < fr.size() else PackedByteArray())
+		cs.position = Vector3(off.x, 0.0, off.z)
 		cs.disabled = id == hidden_id
 		_cbody.add_child(cs)
 		_colliders[id] = cs)
@@ -406,6 +411,60 @@ func _update_colliders(p: Vector3) -> void:
 		if not keep.has(id):
 			(_colliders[id] as Node).queue_free()
 			_colliders.erase(id)
+
+## The building's real walls as a collision shape (tile-local), so nobody walks through a corner the
+## old bounding box missed or bumps into air it overreached. Arcade edges keep their walkway open:
+## the wall above it, the shop fronts and columns below.
+func _bld_shape(b: Array, fl: PackedByteArray) -> ConcavePolygonShape3D:
+	var h := float(b[0])
+	var pts: PackedVector2Array = b[5]
+	var n := pts.size()
+	var f3 := PackedVector3Array()
+	var H := TWMesh.ARC_H
+	var D := TWMesh.ARC_D
+	var quad := func(p: Vector2, q: Vector2, y0: float, y1: float) -> void:
+		f3.append_array([Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, y1, q.y),
+			Vector3(p.x, y0, p.y), Vector3(q.x, y1, q.y), Vector3(p.x, y1, p.y)])
+	var cen := Vector2.ZERO
+	for p in pts:
+		cen += p
+	cen /= maxf(1.0, n)
+	for i in n:
+		var a := pts[i]
+		var e := pts[(i + 1) % n] - a
+		var L := e.length()
+		if L < 0.05:
+			continue
+		var f := int(fl[i]) if i < fl.size() else 0
+		var u := e / L
+		var wn := Vector2(u.y, -u.x)
+		if ((a + e * 0.5) - cen).dot(wn) < 0.0:
+			wn = -wn
+		if f & 2:
+			quad.call(a, a + e, H, h)
+			var il := TWDetail.inner_line(pts, fl, i, cen, L, u, wn)
+			quad.call(il[0], il[1], 0.0, H)
+			for t: float in TWDetail.column_ts(L, bool(il[3])):
+				var c := TWDetail.column_at(a, u, wn, t)
+				var r := 0.27
+				var cs4 := [c + (u + wn) * r, c + (u - wn) * r, c + (-u - wn) * r, c + (-u + wn) * r]
+				for k in 4:
+					quad.call(cs4[k], cs4[(k + 1) % 4], 0.0, H)
+		elif f & 12:
+			var t0 := D if f & 4 else 0.0
+			var t1 := L - D if f & 8 else L
+			if t1 > t0 + 0.05:
+				quad.call(a + u * t0, a + u * t1, 0.0, H)
+			quad.call(a, a + e, H, h)
+		else:
+			quad.call(a, a + e, 0.0, h)
+	var tri := Geometry2D.triangulate_polygon(pts)
+	for t in tri:
+		f3.append(Vector3(pts[t].x, h, pts[t].y))
+	var sh := ConcavePolygonShape3D.new()
+	sh.backface_collision = true
+	sh.set_faces(f3)
+	return sh
 
 ## True when the world point p (y ignored) is inside a building footprint, grown by pad metres.
 func in_building(p: Vector3, pad := 0.0) -> bool:

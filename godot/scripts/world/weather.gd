@@ -278,9 +278,9 @@ func _process(dt: float) -> void:
 	moon.light_color = Color(0.55, 0.62, 0.8).lerp(Color(0.9, 0.9, 0.9), d).lerp(Color(1.0, 0.7, 0.5), dusk * 0.5)
 	moon.rotation_degrees.x = lerpf(-38.0, -52.0, d) if dusk < 0.6 else -14.0
 	env.tonemap_exposure = lerpf(lerpf(1.15, 0.92, d), 1.05, under) * bright
-	var fogc := Color(0.14, 0.145, 0.165).lerp(Color(0.46, 0.49, 0.52), d).lerp(Color(0.6, 0.42, 0.32), dusk * 0.4)
+	var fogc := Color(0.14, 0.145, 0.165).lerp(Color(0.36, 0.39, 0.42), d).lerp(Color(0.6, 0.42, 0.32), dusk * 0.4)
 	env.fog_light_color = fogc.lerp(Color(0.5, 0.55, 0.7), flick * 0.6).lerp(Color(0.45, 0.22, 0.1), war_glow * 0.4)
-	env.fog_density = 0.0038 * float(Settings.get_v("fog")) * lerpf(1.0, 0.35, d) * fog_scale * lerpf(1.0, 0.12, under)
+	env.fog_density = 0.0026 * float(Settings.get_v("fog")) * lerpf(1.0, 0.35, d) * fog_scale * lerpf(1.0, 0.12, under)
 	env.fog_height_density = lerpf(0.02, 0.0, under)
 	if under > 0.5:
 		env.fog_light_color = Color(0.09, 0.085, 0.08)

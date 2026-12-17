@@ -89,7 +89,7 @@ static func _init_mats() -> void:
 	g2.albedo_color = Color(0.3, 0.42, 0.45, 0.4)
 	_m["glass_tint"] = g2
 	# big polished granite slabs in the ticket hall of 美麗島
-	_m["granite"] = _tile(Color(0.74, 0.71, 0.66), Color(0.55, 0.53, 0.5), Vector2(1.2, 1.2), 0.9, 0.0, 0.003, 0.3, 0.06)
+	_m["granite"] = _tile(Color(0.74, 0.71, 0.66), Color(0.55, 0.53, 0.5), Vector2(1.2, 1.2), 0.3, 0.0, 0.003, 0.3, 0.06)
 	_m["granite_dark"] = _tile(Color(0.2, 0.19, 0.19), Color(0.12, 0.12, 0.12), Vector2(1.2, 1.2), 0.12, 0.0, 0.003, 0.3, 0.05)
 	_m["ceil_dark"] = _tile(Color(0.16, 0.16, 0.17), Color(0.09, 0.09, 0.1), Vector2(1.2, 1.2), 0.6, 0.3, 0.004, 0.02, 0.02)
 	_m["plaster"] = _tile(Color(0.9, 0.89, 0.86), Color(0.9, 0.89, 0.86), Vector2(4.0, 4.0), 0.8, 0.0, 0.001, 0.02, 0.0)
@@ -366,11 +366,6 @@ func commit() -> void:
 		if mesh.get_surface_count() == 0:
 			continue
 		mesh.surface_set_material(0, mat(k))
-		if OS.get_environment("OJS_CELLDBG") != "" and k.begins_with("granite"):
-			var dm := StandardMaterial3D.new()
-			seed(key.hash())
-			dm.albedo_color = Color(randf(), randf(), randf())
-			mesh.surface_set_material(0, dm)
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.name = "m_" + key.replace("|", "_")

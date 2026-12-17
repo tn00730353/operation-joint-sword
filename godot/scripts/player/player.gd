@@ -14,6 +14,7 @@ var body: Human
 var yaw_pivot: Node3D
 var pitch_pivot: Node3D
 var arm: SpringArm3D
+var _shoulder := Vector3(0.55, 0.0, 0)
 var cam: Camera3D
 var _shake := 0.0
 var _step_acc := 0.0
@@ -54,6 +55,11 @@ func _ready() -> void:
 	arm.spring_length = float(Settings.get_v("camera_distance"))
 	arm.collision_mask = 1 | TWWorld.GROUND_LAYER
 	arm.margin = 0.25
+	# a ball, not a thin ray, so the near plane never slips through a corner into the wall
+	var ball := SphereShape3D.new()
+	ball.radius = 0.22
+	arm.shape = ball
+	arm.add_excluded_object(get_rid())
 	arm.position = Vector3(0.55, 0.0, 0)
 	pitch_pivot.add_child(arm)
 	cam = Camera3D.new()
@@ -121,6 +127,8 @@ func _physics_process(dt: float) -> void:
 	else:
 		velocity.y = -0.5
 	move_and_slide()
+	_keep_clear_of_people()
+	_fit_shoulder()
 	if hv.length() > 0.2:
 		var target_yaw := atan2(-hv.x, -hv.z)
 		body.rotation.y = lerp_angle(body.rotation.y, target_yaw - 0.0, clampf(dt * 10.0, 0.0, 1.0))
@@ -160,19 +168,20 @@ func _apply_view() -> void:
 	match m:
 		0:
 			arm.spring_length = float(Settings.get_v("camera_distance"))
-			arm.position = Vector3(0.55, 0.0, 0)
+			_shoulder = Vector3(0.55, 0.0, 0)
 			yaw_pivot.position = Vector3(0, 1.55, 0)
 			body.visible = true
 		1:
 			arm.spring_length = 1.6
-			arm.position = Vector3(0.62, 0.05, 0)
+			_shoulder = Vector3(0.62, 0.05, 0)
 			yaw_pivot.position = Vector3(0, 1.62, 0)
 			body.visible = true
 		2:
 			arm.spring_length = 0.0
-			arm.position = Vector3(0, 0.0, -0.12)
+			_shoulder = Vector3(0, 0.0, -0.12)
 			yaw_pivot.position = Vector3(0, 1.66, 0)
 			body.visible = false
+	arm.position = _shoulder
 
 func _process(dt: float) -> void:
 	body.animate(dt)
@@ -184,3 +193,30 @@ func _process(dt: float) -> void:
 	else:
 		cam.h_offset = 0.0
 		cam.v_offset = 0.0
+
+## People are solid: the player can't walk through anyone on the pavement.
+func _keep_clear_of_people() -> void:
+	if Crowd.inst == null:
+		return
+	for q: Vector3 in Crowd.inst.near(global_position, 1.2):
+		var d := global_position - q
+		d.y = 0.0
+		var l := d.length()
+		if l < 0.52 and l > 0.0001:
+			global_position += d / l * (0.52 - l)
+
+## The over-the-shoulder offset shrinks when a wall is beside the player, so the camera never starts
+## inside it.
+func _fit_shoulder() -> void:
+	if arm == null or pitch_pivot == null or _shoulder.length() < 0.01:
+		if arm:
+			arm.position = _shoulder
+		return
+	var from := pitch_pivot.global_position
+	var to := pitch_pivot.global_transform * _shoulder
+	var q := PhysicsRayQueryParameters3D.create(from, to, arm.collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var k := 1.0
+	if not hit.is_empty():
+		k = clampf((from.distance_to(hit["position"]) - 0.3) / maxf(from.distance_to(to), 0.01), 0.0, 1.0)
+	arm.position = arm.position.lerp(_shoulder * k, 0.5)

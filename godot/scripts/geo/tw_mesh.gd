@@ -104,12 +104,99 @@ static func hash2(p: Vector2) -> float:
 	var h := sin(p.x * 12.9898 + p.y * 78.233) * 43758.5453
 	return h - floorf(h)
 
+## Facade colours seen on Kaohsiung streets: beige and cream 二丁掛 tile, salmon pink, pale grey,
+## white mosaic, brick brown, washed concrete.
 const TINTS := [
-	Color(0.62, 0.6, 0.56), Color(0.72, 0.69, 0.62), Color(0.55, 0.56, 0.57), Color(0.78, 0.76, 0.72),
-	Color(0.6, 0.52, 0.45), Color(0.5, 0.5, 0.48), Color(0.68, 0.64, 0.55), Color(0.42, 0.44, 0.46),
+	Color(0.80, 0.74, 0.64), Color(0.86, 0.82, 0.74), Color(0.78, 0.62, 0.55), Color(0.70, 0.70, 0.68),
+	Color(0.88, 0.87, 0.84), Color(0.58, 0.44, 0.36), Color(0.62, 0.62, 0.60), Color(0.74, 0.68, 0.58),
+	Color(0.66, 0.56, 0.50), Color(0.82, 0.78, 0.70),
 ]
+## Ground floor height of a shop house, and how deep the arcade (騎樓) runs under it.
+const ARC_H := 3.6
+const ARC_D := 3.2
 
-static func building(s: Dictionary, pts: PackedVector2Array, h: float, seed: float) -> void:
+## Street-facing edges of a footprint: bit 1 = faces a street, bit 2 = an arcade runs along it.
+## Shared by the tile builder (which hides the arcade's outer wall) and the street detail layer.
+static func edge_flags(pts: PackedVector2Array, h: float, seed: float, rgrid: Dictionary) -> PackedByteArray:
+	var n := pts.size()
+	var out := PackedByteArray()
+	out.resize(n)
+	var cen := Vector2.ZERO
+	for p in pts:
+		cen += p
+	cen /= maxf(1.0, n)
+	var arc_ok := h >= 6.0 and h <= 75.0 and seed < 0.9
+	for i in n:
+		var a := pts[i]
+		var b := pts[(i + 1) % n]
+		var e := b - a
+		var L := e.length()
+		if L < 2.5:
+			continue
+		var wn := Vector2(e.y, -e.x) / L
+		if ((a + b) * 0.5 - cen).dot(wn) < 0.0:
+			wn = -wn
+		var m := (a + b) * 0.5
+		var f := 0
+		for probe: float in [4.0, 9.0]:
+			var q := m + wn * probe
+			var cls := _road_at(rgrid, q)
+			if cls >= 0:
+				f = 1
+				if arc_ok and cls >= 1 and cls <= 6 and L >= 3.5:
+					f = 3
+				break
+		out[i] = f
+	# bits 4 and 8: the edge before (at this edge's start) or after (at its end) carries an arcade,
+	# so this wall's ground floor opens up there too and the walkway runs through
+	var res := out.duplicate()
+	for i in n:
+		if out[(i - 1 + n) % n] & 2:
+			res[i] |= 4
+		if out[(i + 1) % n] & 2:
+			res[i] |= 8
+	return res
+
+## The class of a road within reach of q, or -1.
+static func _road_at(rgrid: Dictionary, q: Vector2) -> int:
+	var gk := Vector2i(floori(q.x / GRID), floori(q.y / GRID))
+	if not rgrid.has(gk):
+		return -1
+	var best := -1
+	for sg: Array in rgrid[gk]:
+		var a: Vector2 = sg[0]
+		var b: Vector2 = sg[1]
+		var hw: float = sg[2]
+		var ab := b - a
+		var t := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if (a + ab * t).distance_to(q) < hw + 3.0:
+			best = int(sg[3])
+			break
+	return best
+
+## Road segments binned by the building grid, grown by their width.
+static func road_grid(roads: Array) -> Dictionary:
+	var g := {}
+	for r: Array in roads:
+		var c := int(r[0])
+		if c > 7:
+			continue
+		var hw := road_half(c, int(r[1]))
+		var pts: PackedVector2Array = r[4]
+		for k in range(1, pts.size()):
+			var a := pts[k - 1]
+			var b := pts[k]
+			var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * (hw + 12.0)
+			var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * (hw + 12.0)
+			for gz_ in range(floori(lo.y / GRID), floori(hi.y / GRID) + 1):
+				for gx_ in range(floori(lo.x / GRID), floori(hi.x / GRID) + 1):
+					var gk := Vector2i(gx_, gz_)
+					if not g.has(gk):
+						g[gk] = []
+					(g[gk] as Array).append([a, b, hw, c])
+	return g
+
+static func building(s: Dictionary, pts: PackedVector2Array, h: float, seed: float, flags := PackedByteArray()) -> void:
 	var n := pts.size()
 	if n < 3:
 		return
@@ -123,6 +210,7 @@ static func building(s: Dictionary, pts: PackedVector2Array, h: float, seed: flo
 	var nn: PackedVector3Array = s["n"]
 	var uv: PackedVector2Array = s["uv"]
 	var cc: PackedColorArray = s["c"]
+	var u2: PackedVector2Array = s["uv2"]
 	var ix: PackedInt32Array = s["i"]
 	var perim := 0.0
 	for i in n:
@@ -141,13 +229,18 @@ static func building(s: Dictionary, pts: PackedVector2Array, h: float, seed: flo
 		v.append(Vector3(b.x, 0, b.y))
 		v.append(Vector3(b.x, h, b.y))
 		v.append(Vector3(a.x, h, a.y))
+		# uv2: x = this wall's street flags, y = the building's height (the shader picks details by it)
+		# uv2.x packs the flags with the wall's length in decimetres, so the shader can open the
+		# ground floor at either end; UV.x runs 0..L along this wall
+		var fl := float(int(flags[i]) if i < flags.size() else 0) + 16.0 * roundf(L * 10.0)
 		for k in 4:
 			nn.append(n3)
 			cc.append(tint)
-		uv.append(Vector2(perim, 0))
-		uv.append(Vector2(perim + L, 0))
-		uv.append(Vector2(perim + L, h))
-		uv.append(Vector2(perim, h))
+			u2.append(Vector2(fl, h))
+		uv.append(Vector2(0.0, 0))
+		uv.append(Vector2(L, 0))
+		uv.append(Vector2(L, h))
+		uv.append(Vector2(0.0, h))
 		ix.append_array([q, q + 1, q + 2, q, q + 2, q + 3])
 		perim += L
 	var tri := Geometry2D.triangulate_polygon(pts)
@@ -157,6 +250,7 @@ static func building(s: Dictionary, pts: PackedVector2Array, h: float, seed: flo
 			v.append(Vector3(p.x, h, p.y))
 			nn.append(Vector3.UP)
 			cc.append(tint)
+			u2.append(Vector2(0.0, h))
 			uv.append(Vector2(p.x, -1.0))
 		for t in tri:
 			ix.append(q0 + t)
@@ -164,6 +258,7 @@ static func building(s: Dictionary, pts: PackedVector2Array, h: float, seed: flo
 	s["n"] = nn
 	s["uv"] = uv
 	s["c"] = cc
+	s["uv2"] = u2
 	s["i"] = ix
 
 static func build(d: Dictionary) -> Dictionary:
@@ -263,6 +358,8 @@ static func build(d: Dictionary) -> Dictionary:
 	var pieces := {}
 	var grid := {}
 	var blds: Array = d["blds"]
+	var rgrid := road_grid(d["roads"])
+	var fronts: Array = []
 	for bi in blds.size():
 		var b: Array = blds[bi]
 		var pts: PackedVector2Array = b[5]
@@ -270,7 +367,10 @@ static func build(d: Dictionary) -> Dictionary:
 		var sk := Vector2i(clampi(int((c.x + half) / T * SUB), 0, SUB - 1), clampi(int((c.y + half) / T * SUB), 0, SUB - 1))
 		if not pieces.has(sk):
 			pieces[sk] = _surf()
-		building(pieces[sk], pts, float(b[0]), hash2(c))
+		var sd := hash2(c)
+		var fl := edge_flags(pts, float(b[0]), sd, rgrid)
+		fronts.append(fl)
+		building(pieces[sk], pts, float(b[0]), sd, fl)
 		var gk := Vector2i(floori(c.x / GRID), floori(c.y / GRID))
 		if not grid.has(gk):
 			grid[gk] = PackedInt32Array()
@@ -279,4 +379,6 @@ static func build(d: Dictionary) -> Dictionary:
 		grid[gk] = arr
 	out["pieces"] = pieces
 	out["grid"] = grid
+	out["fronts"] = fronts
+	out["detail"] = TWDetail.build(blds, fronts, T)
 	return out
