@@ -130,6 +130,7 @@ func set_wetness(w: float) -> void:
 
 ## 0 night .. 1 day: lit windows glow at night and read as glass in daylight.
 var daylight := 0.0
+var _raw := {}   # building lists of tiles not streamed in yet, for in_building
 
 func set_daylight(d: float) -> void:
 	daylight = d
@@ -218,18 +219,36 @@ func _job(k: Vector2i) -> void:
 	_done.append(r)
 	_mx.unlock()
 
-## Map blocks on sites that are modelled by hand (高雄車站) are taken out, walls and colliders alike.
+## Sites modelled by hand, as geo boxes: 高雄車站, and the four glass exit pavilions of 美麗島,
+## which the map has as plain blocks right where the station builds its own.
+static var CLEAR: Array[Rect2] = [
+	KHHStation.SITE,
+	Rect2(-657.75, -2820.5, 8.0, 8.0), Rect2(-656.5, -2757.5, 8.0, 8.0),
+	Rect2(-585.0, -2756.25, 8.0, 8.0), Rect2(-575.25, -2823.75, 8.0, 8.0),
+]
+
+## Map blocks on sites that are modelled by hand are taken out, walls and colliders alike.
 static func _clear(k: Vector2i, d: Dictionary) -> void:
 	if d.is_empty():
 		return
 	var T := TWData.tile_size()
 	var off := Vector2((k.x + 0.5) * T, (k.y + 0.5) * T)
-	var site := KHHStation.SITE
-	if not Rect2(off - Vector2(T, T) * 0.5, Vector2(T, T)).intersects(site):
+	var tile := Rect2(off - Vector2(T, T) * 0.5, Vector2(T, T))
+	var sites: Array = []
+	for r: Rect2 in CLEAR:
+		if tile.intersects(r):
+			sites.append(r)
+	if sites.is_empty():
 		return
 	var keep: Array = []
 	for b: Array in d["blds"]:
-		if not site.has_point(off + (b[2] as Vector2)):
+		var g := off + (b[2] as Vector2)
+		var out := true
+		for r: Rect2 in sites:
+			if r.has_point(g):
+				out = false
+				break
+		if out:
 			keep.append(b)
 	d["blds"] = keep
 
@@ -510,7 +529,34 @@ func in_building(p: Vector3, pad := 0.0) -> bool:
 		var lz := -d.x * sin(yaw) + d.z * cos(yaw)
 		if absf(lx) < hx.x + pad and absf(lz) < hx.y + pad:
 			hit[0] = true)
-	return hit[0]
+	if hit[0]:
+		return true
+	# a station can be built before the tiles round it have streamed in; read those from disk
+	var k := TWData.tile_of(gx(p), gz(p))
+	if tiles.has(k):
+		return false
+	if not _raw.has(k):
+		var d := TWData.load_tile(k)
+		_clear(k, d)
+		_raw[k] = d.get("blds", [])
+		if _raw.size() > 24:
+			_raw.erase(_raw.keys()[0])
+	var T := TWData.tile_size()
+	var off := Vector2((k.x + 0.5) * T, (k.y + 0.5) * T)
+	var q := Vector2(gx(p), gz(p)) - off
+	for b: Array in _raw[k]:
+		var c: Vector2 = b[2]
+		var hx: Vector2 = b[3]
+		# same reach as the streamed lookup grid, so a huge map outline does not swallow everything
+		if q.distance_to(c) > 30.0 + TWMesh.GRID * 1.5 or q.distance_to(c) > hx.length() + pad:
+			continue
+		var yaw: float = b[4]
+		var d2 := q - c
+		var lx := d2.x * cos(yaw) + d2.y * sin(yaw)
+		var lz := -d2.x * sin(yaw) + d2.y * cos(yaw)
+		if absf(lx) < hx.x + pad and absf(lz) < hx.y + pad:
+			return true
+	return false
 
 ## Building records in the shape Interiors expects, nearest first.
 func buildings_near(p: Vector3, r: float) -> Array:

@@ -215,6 +215,25 @@ static func exit(su: StationUnder, k: StationKit, e: Dictionary) -> void:
 	if dist - run < R + 3.0:
 		E += rh * (R + 3.0 + run - dist)
 		dist = E.distance_to(C)
+	# a mapped exit point can fall inside a block on the map; walk it a little further out, or round the
+	# roundabout, until the glass wings and stairs stand clear on the pavement
+	var bn := su._blocked(E, -rh)
+	if bn > 0:
+		var best := E
+		for step: float in [0.0, 2.0, 4.0, 6.0, 8.0, 11.0, 14.0]:
+			for da: float in [0.0, 0.05, -0.05, 0.1, -0.1, 0.16, -0.16]:
+				var q := C + (E - C).rotated(da) * ((dist + step) / dist)
+				var n := su._blocked(q, -(q - C).normalized())
+				if n < bn:
+					bn = n
+					best = q
+				if bn == 0:
+					break
+			if bn == 0:
+				break
+		E = best
+		rh = (E - C).normalized()
+		dist = E.distance_to(C)
 	var dir := Vector3(-rh.x, 0, -rh.y)
 	var side := dir.cross(Vector3.UP).normalized()
 	var b := StationKit._flat(dir)

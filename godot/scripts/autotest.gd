@@ -405,7 +405,7 @@ func _s_formosa_exit() -> void:
 	if OS.get_environment("OJS_AERIAL") != "":
 		_look(top + Vector3(0.1, 40.0, 0), top)
 	else:
-		_look(top - dv * 10.0 + sd * 6.0 + Vector3(0, 2.4, 0), top + dv * 3.0 + Vector3(0, 2.0, 0))
+		_look(top - dv * 10.0 + sd * 6.0 + Vector3(0, 2.4, 0), top + dv * 3.0 + Vector3(0, 7.0, 0))
 	print("[autotest] formosa exit ", e["ref"], " top=", top)
 
 func _s_formosa_well() -> void:
